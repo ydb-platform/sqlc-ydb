@@ -240,6 +240,7 @@ func TestRejectUnsupportedConfiguration(t *testing.T) {
 		{"codegen", base + "  codegen: []\n", "migrate"},
 		{"unknown", base + "  surprise: true\n", "field surprise"},
 		{"option", base + "  gen:\n    go:\n      out: db\n      emit_prepared_queries: true\n", "field emit_prepared_queries"},
+		{"unknown Haskell option", base + "  gen:\n    haskell:\n      out: hs\n      namespace: Db\n", "field namespace"},
 		{"removed JavaScript target", base + "  gen:\n    javascript:\n      out: js\n", "field javascript"},
 		{"ignored Python package", base + "  gen:\n    python:\n      out: py\n      package: ignored\n", "Python package directory is selected with out"},
 		{"engine", strings.Replace(base, "ydb", "postgresql", 1), "engine must be ydb"},
@@ -298,7 +299,7 @@ func TestRejectInvalidFunctionSignatureConfiguration(t *testing.T) {
 
 func TestAdditionalBuiltinTargets(t *testing.T) {
 	base := "version: '2'\nsql:\n- engine: ydb\n  schema: s.sql\n  queries: q.sql\n  gen:\n"
-	c, err := Parse([]byte(base + "    cpp:\n      out: cpp\n    csharp:\n      out: cs\n    java:\n      out: java\n    typescript:\n      out: js\n    rust:\n      out: rust\n    php:\n      out: php\n"))
+	c, err := Parse([]byte(base + "    cpp:\n      out: cpp\n    csharp:\n      out: cs\n    java:\n      out: java\n    typescript:\n      out: js\n    rust:\n      out: rust\n    php:\n      out: php\n    haskell:\n      out: hs\n"))
 	require.NoError(t, err)
 	g := c.SQL[0].Gen
 	require.Equal(t, "db", g.CPP.Namespace)
@@ -311,11 +312,13 @@ func TestAdditionalBuiltinTargets(t *testing.T) {
 	require.Equal(t, "ydb", g.Rust.Runtime)
 	require.Equal(t, "ydb", g.PHP.Runtime)
 	require.Equal(t, "Db", g.PHP.Namespace)
+	require.Equal(t, "Queries", g.Haskell.Module)
+	require.Equal(t, "odbc", g.Haskell.Runtime)
 	for _, runtime := range []string{"adonet", "dapper"} {
 		_, err = Parse([]byte(base + "    csharp:\n      out: cs\n      runtime: " + runtime + "\n"))
 		require.NoError(t, err, "C# %s", runtime)
 	}
-	for _, target := range []string{"typescript", "rust", "php"} {
+	for _, target := range []string{"typescript", "rust", "php", "haskell"} {
 		for _, options := range []string{"{}", "{out: output, runtime: imaginary}"} {
 			_, err = Parse([]byte(base + "    " + target + ": " + options + "\n"))
 			assert.Error(t, err, "accepted invalid %s options: %s", target, options)

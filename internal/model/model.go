@@ -192,11 +192,16 @@ const (
 // DSL renderers consume these contexts without reparsing SQL or constructing an AST.
 type QuerySyntax struct {
 	Root            antlr.ParserRuleContext
+	ParameterRefs   []ParameterRef // external uses in executable SQL, including repetitions
 	Columns         map[int]ColumnBinding
 	Relations       []TableBinding
 	Selects         map[int]SelectBinding // SELECT core token index to its independent resolved scope
 	Tables          map[int]string        // physical table token index to resolved catalog path
 	TablePathPrefix string                // validated static absolute prefix, or empty when absent
+}
+type ParameterRef struct {
+	Index                 int // index in AnalyzedQuery.Parameters
+	Start, NameStart, End int // rune offsets of $, identifier and exclusive end
 }
 type SelectBinding struct {
 	Relations []TableBinding

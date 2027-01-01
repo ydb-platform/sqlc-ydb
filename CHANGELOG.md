@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Generate [Haskell](docs/haskell.md) query functions and row records for the YDB ODBC driver via HDBC-odbc.
+
 ## v0.15.0
 
 ### Added

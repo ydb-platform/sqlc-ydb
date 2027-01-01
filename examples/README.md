@@ -4,7 +4,8 @@ YDB adaptations of all five families in [sqlc's examples](https://github.com/sql
 
 | Example | Scenario |
 | --- | --- |
-| [authors](authors) | Create, fetch, list and delete; all built-in languages |
+| [authors](authors) | Create, fetch, list and delete |
+| [odbc](odbc) | Haskell via HDBC-odbc, signed author IDs, nullable values and repeated parameters |
 | [batch](batch) | YDB bulk writes and generated book queries; differences from pgx batching |
 | [booktest](booktest) | Book catalog, joins, JSON tags, updates and a scalar greeting |
 | [jets](jets) | Related tables, aggregate counts and limited result sets |
@@ -13,7 +14,7 @@ YDB adaptations of all five families in [sqlc's examples](https://github.com/sql
 | [counters](counters) | Computed DML, constants, fixed wildcard projections and opt-in live schema checking/discovery; Go native and `database/sql` |
 | [streaming](streaming) | Typed callback exports; Go native SDK and database/sql |
 | [multi_results](multi_results) | Several typed SELECT result sets from one request; Go native SDK, database/sql and native Python |
-| [namespaces](namespaces) | Static TablePathPrefix, two catalogs with identically named tables, indexed reads and cross-catalog joins; all built-in languages |
+| [namespaces](namespaces) | Static TablePathPrefix, two catalogs with identically named tables, indexed reads and cross-catalog joins |
 | [renaming](renaming) | Upstream-style `gen.go.rename` for Go struct fields; native SDK and `database/sql` |
 
 The five upstream-derived families generate Go native SDK and `database/sql`, C++ native SDK and userver, C# Dapper, Java jOOQ, Kotlin Query SDK, TypeScript, Rust and PHP APIs. The `authors` family also includes Python (native, DB-API, SQLAlchemy), C# ADO.NET, Java native/JDBC, and Kotlin JDBC/Exposed profiles. Shared cross-example builds and test harnesses live in `tests/examples/`, grouped by language. The streaming recipe covers both Go profiles; other profiles reject `:each`. The example directories contain their SQL, generator configuration and code grouped by language and runtime. Runtime commands are in [development](../.agents/development.md).

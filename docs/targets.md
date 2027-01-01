@@ -89,6 +89,14 @@ Use `sqlc-ydb init --help` to list languages and their runtimes. For the options
 | `namespace` | string | `Db` | Namespace containing the generated PHP types and helpers. |
 | `runtime` | enum | `ydb` | SDK or framework used by the generated helpers. Values: `ydb`. |
 
+### gen.haskell
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `out` | string | Required | Output directory, relative to sqlc.yaml. |
+| `module` | string | `Queries` | Single capitalized Haskell module name for the generated types and helpers. Main and Prelude are reserved. |
+| `runtime` | enum | `odbc` | SDK or framework used by the generated helpers. Values: `odbc`. |
+
 <!-- END GENERATED GENERATOR OPTIONS -->
 
 ## Runtime contracts
@@ -115,6 +123,7 @@ Use `sqlc-ydb init --help` to list languages and their runtimes. For the options
 | TypeScript | `gen.typescript.runtime: ydb` | query classes, row and parameter type aliases |
 | Rust | `gen.rust.runtime: ydb` | async methods on a borrowed `QueryExecutor` (client or transaction) |
 | PHP | `gen.php.runtime: ydb` | typed query methods for the YDB SDK |
+| [Haskell](haskell.md) | `gen.haskell.runtime: odbc` | typed functions and row records on a borrowed HDBC connection |
 | Kotlin Query SDK | `gen.kotlin.runtime: ydb` | data classes and `Queries(SessionRetryContext)` or `Queries(QueryTransaction)` |
 | Kotlin JDBC | `gen.kotlin.runtime: jdbc` | typed query methods on a borrowed `Connection` |
 | Kotlin Exposed | `gen.kotlin.runtime: exposed` | typed SQL methods on a borrowed `JdbcTransaction` |

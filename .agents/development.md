@@ -174,6 +174,16 @@ YDB_CONNECTION_STRING=grpc://localhost:2136/local composer --working-dir=tests/e
 
 The [TypeScript](../docs/typescript.md), [Rust](../docs/rust.md) and [PHP](../docs/php.md) pages define their value representations, dependencies and runtime ownership.
 
+On Ubuntu 24.04 amd64, run the Haskell generator checks and ODBC example from the repository root against an isolated local YDB instance. The installer uses APT for GHC, HDBC and unixODBC, verifies the YDB ODBC 3.31.0 package and HDBC-odbc source archive, applies the [required character buffer fix](../docs/haskell.md#dependencies) and builds HDBC-odbc into the system GHC package database. Use `/usr/bin/runghc` so the checks load those packages. Stable YDB acceptance runs the same commands.
+
+```sh
+bash .github/scripts/install-haskell-odbc
+make generate
+SQLC_YDB_HASKELL_RUNGHC=/usr/bin/runghc go test -p 1 -count=1 ./internal/codegen/haskell
+ODBC_CONNECTION_STRING='Driver=YDB;Endpoint=grpc://localhost:2136;Database=/local;AuthMode=Anonymous' \
+  /usr/bin/runghc -Wall -Werror -iexamples/odbc/haskell tests/examples/haskell/Main.hs
+```
+
 `TestLiveYDBEach` generates the callback fixture and runs both Go profiles sequentially using unique disposable tables. It checks full and empty results, a 16 MiB streaming result, cancellation, early termination, no replay of retryable callback errors, connection reuse, sessions and transactions. Run `YDB_CONNECTION_STRING=grpc://localhost:2136/local go test -p 1 -count=1 -timeout=240s ./internal/endtoend -run '^TestLiveYDBEach$' -v`. Stable and nightly CI run this suite in a separate sequential step with its own 240-second test budget; stable CI includes `coverage-each-live.out` in integration coverage. `TestEachGeneratedGoCompiles` checks the same harness offline; `TestEachRuntime` in the Go generator package covers deterministic error/cleanup paths and retained-memory bounds.
 
 `TestLiveYDBSharedExpressions` checks Boolean values, conditional aggregates, string concatenation, verified casts, literal-aware COALESCE and implicit result names against server metadata and generated Go native/database/sql execution. Wildcard collision checks compare original and normalized SQL metadata independently and verify positional decoding with distinct values and types. Run `YDB_CONNECTION_STRING=grpc://localhost:2136/local go test -p 1 -count=1 -timeout=240s ./internal/endtoend -run '^TestLiveYDBSharedExpressions$' -v` sequentially with the other live suites; set `SQLC_YDB_TEST_MAVEN=mvn` to include generated jOOQ execution for output-alias ordering and wildcard collisions. Stable and nightly CI run the suite in a separate step; stable CI enables jOOQ and uploads `coverage-shared-expressions-live.out` with the integration coverage. The authors examples additionally execute reporting, prefix search and export metadata through the generated clients.

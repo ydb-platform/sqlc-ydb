@@ -1,6 +1,6 @@
 # Namespaces
 
-Two catalogs contain a table named `users`. Each named query has an explicit static `TablePathPrefix`, so its unqualified table reference selects the intended catalog. `CompareUserNames` combines a relative reference with an absolute path into the other catalog; `FindPrimaryUsersByName` selects a secondary index. The schema uses one prefix per source file. The example generates all built-in language/runtime profiles.
+Two catalogs contain a table named `users`. Each named query has an explicit static `TablePathPrefix`, so its unqualified table reference selects the intended catalog. `CompareUserNames` combines a relative reference with an absolute path into the other catalog; `FindPrimaryUsersByName` selects a secondary index. The schema uses one prefix per source file.
 
 The checked-in paths target the `/local` database of local-ydb. For another database or environment, replace `/local/sqlc_namespaces/a` and `/local/sqlc_namespaces/b` consistently in the schema and queries, then regenerate. The prefix is part of the compiled SQL, not a generated method argument or an environment-variable substitution. sqlc-ydb currently requires an absolute prefix including the database name.
 

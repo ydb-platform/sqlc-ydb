@@ -17,6 +17,7 @@ import (
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/cpp"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/csharp"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/golang"
+	"github.com/ydb-platform/sqlc-ydb/internal/codegen/haskell"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/java"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/kotlin"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/php"
@@ -369,7 +370,8 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 			continue
 		}
 		if s.Gen.Go == nil && s.Gen.Python == nil && s.Gen.CPP == nil && s.Gen.CSharp == nil &&
-			s.Gen.Java == nil && s.Gen.Kotlin == nil && s.Gen.TypeScript == nil && s.Gen.Rust == nil && s.Gen.PHP == nil {
+			s.Gen.Java == nil && s.Gen.Kotlin == nil && s.Gen.TypeScript == nil && s.Gen.Rust == nil &&
+			s.Gen.PHP == nil && s.Gen.Haskell == nil {
 			return nil, errors.New("generation requires a built-in generator in gen")
 		}
 		add := func(dir string, files []model.File) error {
@@ -469,6 +471,15 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 			files, err := php.Generate(result, php.Options{Namespace: g.Namespace, Runtime: g.Runtime})
 			if err != nil {
 				return nil, fmt.Errorf("PHP generation: %w", err)
+			}
+			if err := add(g.Out, files); err != nil {
+				return nil, err
+			}
+		}
+		if g := s.Gen.Haskell; g != nil {
+			files, err := haskell.Generate(result, haskell.Options{Module: g.Module, Runtime: g.Runtime})
+			if err != nil {
+				return nil, fmt.Errorf("Haskell generation: %w", err)
 			}
 			if err := add(g.Out, files); err != nil {
 				return nil, err
