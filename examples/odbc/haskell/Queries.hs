@@ -11,75 +11,80 @@ module Queries
   , DeleteAuthorRow(..)
   , Queries.echoValues
   , EchoValuesRow(..)
+  , Queries.capturedValue
+  , CapturedValueRow(..)
   ) where
 
 import Control.Exception (bracket)
-import qualified Database.HDBC as H
+import qualified Database.HDBC
 import Database.HDBC.ODBC (Connection)
 import Data.Int (Int32)
 import Data.Int (Int64)
 import Data.ByteString (ByteString)
 import Data.Text (Text)
-import qualified Data.Text as T
-import qualified Data.Text.Encoding as TE
+import qualified Data.Text
+import qualified Data.Text.Encoding
 
-sqlcFetchOne :: String -> H.Statement -> ([H.SqlValue] -> IO a) -> IO (Maybe a)
-sqlcFetchOne name stmt decode = do
-  first <- H.fetchRow stmt
-  case first of
+sqlcFetchOne :: String -> Database.HDBC.Statement -> ([Database.HDBC.SqlValue] -> IO a) -> IO (Maybe a)
+sqlcFetchOne _name _stmt _decode = do
+  _first <- Database.HDBC.fetchRow _stmt
+  case _first of
     Nothing -> pure Nothing
-    Just row -> do
-      second <- H.fetchRow stmt
-      case second of
-        Nothing -> Just <$> decode row
-        Just _ -> fail (name ++ ": expected at most one row")
+    Just _row -> do
+      _second <- Database.HDBC.fetchRow _stmt
+      case _second of
+        Nothing -> Just <$> _decode _row
+        Just _ -> fail (_name ++ ": expected at most one row")
 
-sqlcBindDouble :: Double -> H.SqlValue
-sqlcBindDouble value
-  | isInfinite value = H.SqlString (if value < 0 then "-inf" else "inf")
-  | otherwise = H.SqlDouble value
+sqlcBindDouble :: Double -> Database.HDBC.SqlValue
+sqlcBindDouble _value
+  | isInfinite _value = Database.HDBC.SqlString (if _value < 0 then "-inf" else "inf")
+  | otherwise = Database.HDBC.SqlDouble _value
 
-sqlcOptional :: (H.SqlValue -> IO a) -> H.SqlValue -> IO (Maybe a)
-sqlcOptional _ H.SqlNull = pure Nothing
-sqlcOptional decode value = Just <$> decode value
+sqlcOptional :: (Database.HDBC.SqlValue -> IO a) -> Database.HDBC.SqlValue -> IO (Maybe a)
+sqlcOptional _ Database.HDBC.SqlNull = pure Nothing
+sqlcOptional _decode _value = Just <$> _decode _value
 
-sqlcReadInt32 :: H.SqlValue -> IO Int32
-sqlcReadInt32 (H.SqlInt32 value) = pure value
+sqlcReadInt32 :: Database.HDBC.SqlValue -> IO Int32
+sqlcReadInt32 (Database.HDBC.SqlInt32 _value) = pure _value
 sqlcReadInt32 _ = fail "expected non-null YDB Int32"
 
-sqlcReadInt64 :: H.SqlValue -> IO Int64
-sqlcReadInt64 (H.SqlInt64 value) = pure value
+sqlcReadInt64 :: Database.HDBC.SqlValue -> IO Int64
+sqlcReadInt64 (Database.HDBC.SqlInt64 _value) = pure _value
 sqlcReadInt64 _ = fail "expected non-null YDB Int64"
 
-sqlcReadDouble :: H.SqlValue -> IO Double
-sqlcReadDouble (H.SqlDouble value) = pure value
+sqlcReadDouble :: Database.HDBC.SqlValue -> IO Double
+sqlcReadDouble (Database.HDBC.SqlDouble _value) = pure _value
 sqlcReadDouble _ = fail "expected non-null YDB Double"
 
-sqlcReadBool :: H.SqlValue -> IO Bool
-sqlcReadBool (H.SqlChar '\0') = pure False
-sqlcReadBool (H.SqlChar '\1') = pure True
+sqlcReadBool :: Database.HDBC.SqlValue -> IO Bool
+sqlcReadBool (Database.HDBC.SqlChar '\0') = pure False
+sqlcReadBool (Database.HDBC.SqlChar '\1') = pure True
 sqlcReadBool _ = fail "expected non-null YDB Bool"
 
-sqlcReadUtf8 :: H.SqlValue -> IO Text
-sqlcReadUtf8 (H.SqlByteString bytes) = either (fail . show) pure (TE.decodeUtf8' bytes)
+sqlcReadUtf8 :: Database.HDBC.SqlValue -> IO Text
+sqlcReadUtf8 (Database.HDBC.SqlByteString _bytes) = either (fail . show) pure (Data.Text.Encoding.decodeUtf8' _bytes)
 sqlcReadUtf8 _ = fail "expected non-null YDB Utf8"
 
-sqlcReadString :: H.SqlValue -> IO ByteString
-sqlcReadString (H.SqlByteString value) = pure value
+sqlcReadString :: Database.HDBC.SqlValue -> IO ByteString
+sqlcReadString (Database.HDBC.SqlByteString _value) = pure _value
 sqlcReadString _ = fail "expected non-null YDB String"
 
 upsertAuthor :: Connection -> Int64 -> Text -> Maybe Text -> IO ()
-upsertAuthor db pAuthorId pName pBio =
-  bracket (H.prepare db sql) H.finish $ \stmt -> do
-    _ <- H.execute stmt
-      [ H.SqlInt64 pAuthorId
-      , (H.SqlString . T.unpack) pName
-      , maybe H.SqlNull (H.SqlString . T.unpack) pBio
+upsertAuthor _db _pAuthorId _pName _pBio =
+  bracket (Database.HDBC.prepare _db _sql) Database.HDBC.finish $ \_stmt -> do
+    _ <- Database.HDBC.execute _stmt
+      [ Database.HDBC.SqlInt64 _pAuthorId
+      , (Database.HDBC.SqlString . Data.Text.unpack) _pName
+      , maybe Database.HDBC.SqlNull (Database.HDBC.SqlString . Data.Text.unpack) _pBio
       ]
     pure ()
   where
-    sql = "UPSERT INTO odbc_authors (id, name, bio)\n" ++
-          "VALUES (Unwrap(CAST(? AS Int64)), Unwrap(CAST(? AS Utf8)), CAST(? AS Utf8?));"
+    _sql = "$author_id = Unwrap(CAST(? AS Int64));\n" ++
+          "$name = Unwrap(CAST(? AS Utf8));\n" ++
+          "$bio = CAST(? AS Utf8?);\n" ++
+          "UPSERT INTO odbc_authors (id, name, bio)\n" ++
+          "VALUES ($author_id, $name, $bio);"
 
 data GetAuthorRow = GetAuthorRow
   { getAuthorId :: Int64
@@ -88,18 +93,19 @@ data GetAuthorRow = GetAuthorRow
   } deriving (Eq, Show)
 
 getAuthor :: Connection -> Int64 -> IO (Maybe GetAuthorRow)
-getAuthor db pAuthorId =
-  bracket (H.prepare db sql) H.finish $ \stmt -> do
-    _ <- H.execute stmt [H.SqlInt64 pAuthorId]
-    sqlcFetchOne "getAuthor" stmt decode
+getAuthor _db _pAuthorId =
+  bracket (Database.HDBC.prepare _db _sql) Database.HDBC.finish $ \_stmt -> do
+    _ <- Database.HDBC.execute _stmt [Database.HDBC.SqlInt64 _pAuthorId]
+    sqlcFetchOne "getAuthor" _stmt _decode
   where
-    sql = "SELECT `id`, `name`, `bio` FROM odbc_authors WHERE id = Unwrap(CAST(? AS Int64));"
-    decode [v1, v2, v3] =
+    _sql = "$author_id = Unwrap(CAST(? AS Int64));\n" ++
+          "SELECT `id`, `name`, `bio` FROM odbc_authors WHERE id = $author_id;"
+    _decode [_v1, _v2, _v3] =
       GetAuthorRow
-        <$> sqlcReadInt64 v1
-        <*> sqlcReadUtf8 v2
-        <*> sqlcOptional sqlcReadUtf8 v3
-    decode _ = fail "getAuthor: unexpected column count (expected 3)"
+        <$> sqlcReadInt64 _v1
+        <*> sqlcReadUtf8 _v2
+        <*> sqlcOptional sqlcReadUtf8 _v3
+    _decode _ = fail "getAuthor: unexpected column count (expected 3)"
 
 data ListAuthorsRow = ListAuthorsRow
   { listAuthorsId :: Int64
@@ -107,49 +113,51 @@ data ListAuthorsRow = ListAuthorsRow
   } deriving (Eq, Show)
 
 listAuthors :: Connection -> IO [ListAuthorsRow]
-listAuthors db =
-  bracket (H.prepare db sql) H.finish $ \stmt -> do
-    _ <- H.execute stmt []
-    H.fetchAllRows' stmt >>= mapM decode
+listAuthors _db =
+  bracket (Database.HDBC.prepare _db _sql) Database.HDBC.finish $ \_stmt -> do
+    _ <- Database.HDBC.execute _stmt []
+    Database.HDBC.fetchAllRows' _stmt >>= mapM _decode
   where
-    sql = "SELECT id, name FROM odbc_authors ORDER BY id;"
-    decode [v1, v2] =
+    _sql = "SELECT id, name FROM odbc_authors ORDER BY id;"
+    _decode [_v1, _v2] =
       ListAuthorsRow
-        <$> sqlcReadInt64 v1
-        <*> sqlcReadUtf8 v2
-    decode _ = fail "listAuthors: unexpected column count (expected 2)"
+        <$> sqlcReadInt64 _v1
+        <*> sqlcReadUtf8 _v2
+    _decode _ = fail "listAuthors: unexpected column count (expected 2)"
 
 data FindAuthorByNameRow = FindAuthorByNameRow
   { findAuthorByNameId :: Int64
   } deriving (Eq, Show)
 
 findAuthorByName :: Connection -> Text -> IO (Maybe FindAuthorByNameRow)
-findAuthorByName db pName =
-  bracket (H.prepare db sql) H.finish $ \stmt -> do
-    _ <- H.execute stmt [(H.SqlString . T.unpack) pName]
-    sqlcFetchOne "findAuthorByName" stmt decode
+findAuthorByName _db _pName =
+  bracket (Database.HDBC.prepare _db _sql) Database.HDBC.finish $ \_stmt -> do
+    _ <- Database.HDBC.execute _stmt [(Database.HDBC.SqlString . Data.Text.unpack) _pName]
+    sqlcFetchOne "findAuthorByName" _stmt _decode
   where
-    sql = "SELECT id FROM odbc_authors WHERE name = Unwrap(CAST(? AS Utf8));"
-    decode [v1] =
+    _sql = "$name = Unwrap(CAST(? AS Utf8));\n" ++
+          "SELECT id FROM odbc_authors WHERE name = $name;"
+    _decode [_v1] =
       FindAuthorByNameRow
-        <$> sqlcReadInt64 v1
-    decode _ = fail "findAuthorByName: unexpected column count (expected 1)"
+        <$> sqlcReadInt64 _v1
+    _decode _ = fail "findAuthorByName: unexpected column count (expected 1)"
 
 data DeleteAuthorRow = DeleteAuthorRow
   { deleteAuthorId :: Int64
   } deriving (Eq, Show)
 
 deleteAuthor :: Connection -> Int64 -> IO (Maybe DeleteAuthorRow)
-deleteAuthor db pAuthorId =
-  bracket (H.prepare db sql) H.finish $ \stmt -> do
-    _ <- H.execute stmt [H.SqlInt64 pAuthorId]
-    sqlcFetchOne "deleteAuthor" stmt decode
+deleteAuthor _db _pAuthorId =
+  bracket (Database.HDBC.prepare _db _sql) Database.HDBC.finish $ \_stmt -> do
+    _ <- Database.HDBC.execute _stmt [Database.HDBC.SqlInt64 _pAuthorId]
+    sqlcFetchOne "deleteAuthor" _stmt _decode
   where
-    sql = "DELETE FROM odbc_authors WHERE id = Unwrap(CAST(? AS Int64)) RETURNING id;"
-    decode [v1] =
+    _sql = "$author_id = Unwrap(CAST(? AS Int64));\n" ++
+          "DELETE FROM odbc_authors WHERE id = $author_id RETURNING id;"
+    _decode [_v1] =
       DeleteAuthorRow
-        <$> sqlcReadInt64 v1
-    decode _ = fail "deleteAuthor: unexpected column count (expected 1)"
+        <$> sqlcReadInt64 _v1
+    _decode _ = fail "deleteAuthor: unexpected column count (expected 1)"
 
 data EchoValuesRow = EchoValuesRow
   { echoValuesNumber :: Int32
@@ -160,24 +168,49 @@ data EchoValuesRow = EchoValuesRow
   } deriving (Eq, Show)
 
 echoValues :: Connection -> Int32 -> Bool -> Maybe ByteString -> Maybe Double -> IO (Maybe EchoValuesRow)
-echoValues db pNumber pFlag pPayload pScore =
-  bracket (H.prepare db sql) H.finish $ \stmt -> do
-    _ <- H.execute stmt
-      [ H.SqlInt32 pNumber
-      , H.SqlBool pFlag
-      , maybe H.SqlNull H.SqlByteString pPayload
-      , maybe H.SqlNull sqlcBindDouble pScore
-      , H.SqlInt32 pNumber
+echoValues _db _pNumber _pFlag _pPayload _pScore =
+  bracket (Database.HDBC.prepare _db _sql) Database.HDBC.finish $ \_stmt -> do
+    _ <- Database.HDBC.execute _stmt
+      [ Database.HDBC.SqlInt32 _pNumber
+      , Database.HDBC.SqlBool _pFlag
+      , maybe Database.HDBC.SqlNull Database.HDBC.SqlByteString _pPayload
+      , maybe Database.HDBC.SqlNull sqlcBindDouble _pScore
       ]
-    sqlcFetchOne "echoValues" stmt decode
+    sqlcFetchOne "echoValues" _stmt _decode
   where
-    sql = "SELECT Unwrap(CAST(? AS Int32)) AS number, Unwrap(CAST(? AS Bool)) AS flag, CAST(? AS String?) AS payload,\n" ++
-          "       CAST(? AS Double?) AS score, Unwrap(CAST(? AS Int32)) AS repeated;"
-    decode [v1, v2, v3, v4, v5] =
+    _sql = "$number = Unwrap(CAST(? AS Int32));\n" ++
+          "$flag = Unwrap(CAST(? AS Bool));\n" ++
+          "$payload = CAST(? AS String?);\n" ++
+          "$score = CAST(? AS Double?);\n" ++
+          "SELECT $number AS number, $flag AS flag, $payload AS payload,\n" ++
+          "       $score AS score, $number AS repeated;"
+    _decode [_v1, _v2, _v3, _v4, _v5] =
       EchoValuesRow
-        <$> sqlcReadInt32 v1
-        <*> sqlcReadBool v2
-        <*> sqlcOptional sqlcReadString v3
-        <*> sqlcOptional sqlcReadDouble v4
-        <*> sqlcReadInt32 v5
-    decode _ = fail "echoValues: unexpected column count (expected 5)"
+        <$> sqlcReadInt32 _v1
+        <*> sqlcReadBool _v2
+        <*> sqlcOptional sqlcReadString _v3
+        <*> sqlcOptional sqlcReadDouble _v4
+        <*> sqlcReadInt32 _v5
+    _decode _ = fail "echoValues: unexpected column count (expected 5)"
+
+data CapturedValueRow = CapturedValueRow
+  { capturedValueValue :: Int64
+  } deriving (Eq, Show)
+
+capturedValue :: Connection -> Int64 -> Int64 -> IO (Maybe CapturedValueRow)
+capturedValue _db _pV _pAuthorId =
+  bracket (Database.HDBC.prepare _db _sql) Database.HDBC.finish $ \_stmt -> do
+    _ <- Database.HDBC.execute _stmt
+      [ Database.HDBC.SqlInt64 _pV
+      , Database.HDBC.SqlInt64 _pAuthorId
+      ]
+    sqlcFetchOne "capturedValue" _stmt _decode
+  where
+    _sql = "$v = Unwrap(CAST(? AS Int64));\n" ++
+          "$author_id = Unwrap(CAST(? AS Int64));\n" ++
+          "$f = () -> { RETURN $v; };\n" ++
+          "SELECT $f() AS value FROM odbc_authors WHERE$author_id = id;"
+    _decode [_v1] =
+      CapturedValueRow
+        <$> sqlcReadInt64 _v1
+    _decode _ = fail "capturedValue: unexpected column count (expected 1)"

@@ -261,6 +261,28 @@ func TestStaleOutputsAcrossLanguages(t *testing.T) {
 	}
 }
 
+func TestGenerationTargetErrors(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "sqlc.yaml")
+	put(t, filepath.Join(dir, "schema.sql"), "CREATE TABLE authors (id Int64 NOT NULL, PRIMARY KEY(id));")
+	put(t, filepath.Join(dir, "queries.sql"), "-- name: Get :one\nSELECT id FROM authors;")
+	base := "- engine: ydb\n  schema: schema.sql\n  queries: queries.sql\n"
+	entry := base + "  gen:\n    haskell:\n      out: db\n"
+	for _, tc := range []struct{ name, entries, want string }{
+		{"missing generator", base, "generation requires a built-in generator"},
+		{"invalid module", entry + "      module: Main\n", "Haskell generation: invalid Haskell module"},
+		{"duplicate output", entry + entry, "multiple generators write"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			put(t, cfg, "version: '2'\nsql:\n"+tc.entries)
+			code, _, stderr := invoke("generate", "-f", cfg)
+			require.Equal(t, 1, code, stderr)
+			require.Contains(t, stderr, tc.want)
+			require.NoDirExists(t, filepath.Join(dir, "db"))
+		})
+	}
+}
+
 func TestKotlinGenerateCompileDiff(t *testing.T) {
 	for _, runtime := range []string{"ydb", "jdbc", "exposed"} {
 		t.Run(runtime, func(t *testing.T) {

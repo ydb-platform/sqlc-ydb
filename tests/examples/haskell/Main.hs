@@ -1,7 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Main where
 
-import Control.Exception (bracket, bracket_, finally, try)
+import Control.Exception (bracket, bracket_, onException, try)
 import Control.Monad (unless, void)
 import qualified Data.ByteString as B
 import qualified Data.Text as T
@@ -26,7 +26,7 @@ main = do
     void (setAutoCommit db True)
     bracket_ (runRaw db schema) (runRaw db "DROP TABLE odbc_authors") $ do
       singleQueries db
-      transactions db
+      transactions dsn db
 
 singleQueries :: Connection -> IO ()
 singleQueries db = do
@@ -37,6 +37,7 @@ singleQueries db = do
   upsertAuthor db maxBound name bio
   upsertAuthor db minBound "x" Nothing
   expect (Just (GetAuthorRow minBound "x" Nothing)) (getAuthor db minBound)
+  expect (Just (CapturedValueRow 42)) (capturedValue db 42 minBound)
   expect (Just (GetAuthorRow maxBound name bio)) (getAuthor db maxBound)
   expect [ListAuthorsRow minBound "x", ListAuthorsRow maxBound name] (listAuthors db)
   upsertAuthor db maxBound "x" Nothing
@@ -55,14 +56,18 @@ singleQueries db = do
   echo 0 True (Just B.empty) (Just (1/0))
   echo (-1) False (Just (B.singleton 120)) (Just (-1/0))
 
-transactions :: Connection -> IO ()
-transactions db = do
-  void (setAutoCommit db False)
-  flip finally (void (setAutoCommit db True)) $ do
-    upsertAuthor db 2 "pending" Nothing
-    expect (Just (GetAuthorRow 2 "pending" Nothing)) (getAuthor db 2)
-    rollback db
-    expect Nothing (getAuthor db 2)
-    upsertAuthor db 2 "committed" Nothing
-    commit db
+transactions :: String -> Connection -> IO ()
+transactions dsn db = do
+  let transaction action = bracket (connectODBC dsn) disconnect $ \tx -> do
+        void (setAutoCommit tx False)
+        (action tx <* commit tx) `onException` rollback tx
+  failure <- try $ transaction $ \tx -> do
+    upsertAuthor tx 2 "pending" Nothing
+    expect (Just (GetAuthorRow 2 "pending" Nothing)) (getAuthor tx 2)
+    fail "abort transaction"
+  case failure of
+    Left err -> expect "abort transaction" (pure (ioeGetErrorString err))
+    Right () -> fail "expected transaction to fail"
+  expect Nothing (getAuthor db 2)
+  transaction $ \tx -> upsertAuthor tx 2 "committed" Nothing
   expect (Just (GetAuthorRow 2 "committed" Nothing)) (getAuthor db 2)

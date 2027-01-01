@@ -207,7 +207,7 @@ func analyzeQuery(catalog model.Catalog, block queryBlock) (model.AnalyzedQuery,
 	for position := range lambdaPositions {
 		localPositions[position] = true
 	}
-	parameters, parameterDiagnostics := externalParameters(block, tree.binds, declared, inferred, declarationPositions, localPositions, localNames, query.Syntax)
+	parameters, parameterDiagnostics := externalParameters(block, tree.binds, declared, inferred, declarationPositions, localPositions, localNames)
 	diagnostics = append(diagnostics, parameterDiagnostics...)
 	for _, name := range slices.Sorted(maps.Keys(block.parameters)) {
 		used := false
@@ -226,6 +226,12 @@ func analyzeQuery(catalog model.Catalog, block queryBlock) (model.AnalyzedQuery,
 		}
 	}
 	query.Parameters = parameters
+	if len(parameters) > 0 {
+		query.Syntax.BindNames = make(map[string]string)
+		for _, bind := range tree.binds {
+			query.Syntax.BindNames[bindName(bind)] = bind.GetStop().GetText()
+		}
+	}
 	query.ParameterColumns = parameterColumns(catalog, block, tree, query.Syntax)
 	for _, parameter := range parameters {
 		if previous, ok := resultParameters[parameter.Name]; ok && !previous.Equal(parameter.Type) {
@@ -1556,9 +1562,9 @@ func inferParameter(inferred map[string]model.Type, name string, typeValue model
 	inferred[name] = model.Type{}
 }
 
-func externalParameters(block queryBlock, binds []parser.IBind_parameterContext, declared, inferred map[string]model.Type, declarationPositions, localPositions map[int]bool, localNames map[string]bool, syntax *model.QuerySyntax) ([]model.Parameter, []model.Diagnostic) {
+func externalParameters(block queryBlock, binds []parser.IBind_parameterContext, declared, inferred map[string]model.Type, declarationPositions, localPositions map[int]bool, localNames map[string]bool) ([]model.Parameter, []model.Diagnostic) {
 	sort.SliceStable(binds, func(i, j int) bool { return binds[i].GetStart().GetStart() < binds[j].GetStart().GetStart() })
-	indices := map[string]int{}
+	seen := map[string]bool{}
 	var parameters []model.Parameter
 	var diagnostics []model.Diagnostic
 	for _, bind := range binds {
@@ -1569,19 +1575,10 @@ func externalParameters(block queryBlock, binds []parser.IBind_parameterContext,
 		if localNames[name] && !declarationPositions[bind.GetStart().GetStart()] {
 			continue
 		}
-		index, seen := indices[name]
-		if !seen {
-			index = len(parameters)
-			indices[name] = index
-		}
-		if !declarationPositions[bind.GetStart().GetStart()] {
-			syntax.ParameterRefs = append(syntax.ParameterRefs, model.ParameterRef{
-				Index: index, Start: bind.GetStart().GetStart(), NameStart: bind.GetStop().GetStart(), End: bind.GetStop().GetStop() + 1,
-			})
-		}
-		if seen {
+		if seen[name] {
 			continue
 		}
+		seen[name] = true
 		typeValue, ok := declared[name]
 		if !ok {
 			typeValue, ok = inferred[name]

@@ -17,3 +17,7 @@ DELETE FROM odbc_authors WHERE id = $author_id RETURNING id;
 -- name: EchoValues :one
 SELECT $number AS number, $flag AS flag, $payload AS payload,
        $score AS score, $number AS repeated;
+
+-- name: CapturedValue :one
+$f = () -> { RETURN $v; };
+SELECT $f() AS value FROM odbc_authors WHERE$author_id = id;

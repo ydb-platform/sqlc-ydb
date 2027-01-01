@@ -281,7 +281,7 @@ jobs:
         run: |
           bash .github/scripts/install-haskell-odbc
           go test -p 1 -count=1 ./internal/codegen/haskell
-          /usr/bin/runghc -Wall -Werror -iexamples/odbc/haskell tests/examples/haskell/Main.hs
+          go test -p 1 -count=1 -timeout=180s -covermode=atomic -coverpkg=./... -coverprofile=coverage-haskell-live.out ./internal/endtoend -run '^TestLiveYDBHaskell$' -v
       - name: Save integration coverage reports
         uses: actions/upload-artifact@v4
         with:
@@ -292,6 +292,7 @@ jobs:
             coverage-table-path-prefix-live.out
             coverage-go-live.out
             coverage-python-live.out
+            coverage-haskell-live.out
             coverage-each-live.out
             coverage-shared-expressions-live.out
             coverage-in-subqueries-live.out
@@ -301,7 +302,7 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage-semantic.out,./coverage-integer-limits-live.out,./coverage-table-path-prefix-live.out,./coverage-go-live.out,./coverage-python-live.out,./coverage-each-live.out,./coverage-shared-expressions-live.out,./coverage-in-subqueries-live.out,./coverage-dml-scripts-live.out
+          files: ./coverage-semantic.out,./coverage-integer-limits-live.out,./coverage-table-path-prefix-live.out,./coverage-go-live.out,./coverage-python-live.out,./coverage-haskell-live.out,./coverage-each-live.out,./coverage-shared-expressions-live.out,./coverage-in-subqueries-live.out,./coverage-dml-scripts-live.out
           flags: integration
           disable_search: true
           fail_ci_if_error: true

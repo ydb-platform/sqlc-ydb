@@ -10,6 +10,8 @@ sql:
           flag: Bool
           payload: String?
           score: Double?
+        CapturedValue:
+          v: Int64
     gen:
       haskell:
         out: haskell

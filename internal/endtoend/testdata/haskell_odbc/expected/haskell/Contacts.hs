@@ -5,23 +5,23 @@ module Contacts
   ) where
 
 import Control.Exception (bracket)
-import qualified Database.HDBC as H
+import qualified Database.HDBC
 import Database.HDBC.ODBC (Connection)
 import Data.Int (Int32)
 import Data.Text (Text)
-import qualified Data.Text as T
-import qualified Data.Text.Encoding as TE
+import qualified Data.Text
+import qualified Data.Text.Encoding
 
-sqlcOptional :: (H.SqlValue -> IO a) -> H.SqlValue -> IO (Maybe a)
-sqlcOptional _ H.SqlNull = pure Nothing
-sqlcOptional decode value = Just <$> decode value
+sqlcOptional :: (Database.HDBC.SqlValue -> IO a) -> Database.HDBC.SqlValue -> IO (Maybe a)
+sqlcOptional _ Database.HDBC.SqlNull = pure Nothing
+sqlcOptional _decode _value = Just <$> _decode _value
 
-sqlcReadInt32 :: H.SqlValue -> IO Int32
-sqlcReadInt32 (H.SqlInt32 value) = pure value
+sqlcReadInt32 :: Database.HDBC.SqlValue -> IO Int32
+sqlcReadInt32 (Database.HDBC.SqlInt32 _value) = pure _value
 sqlcReadInt32 _ = fail "expected non-null YDB Int32"
 
-sqlcReadUtf8 :: H.SqlValue -> IO Text
-sqlcReadUtf8 (H.SqlByteString bytes) = either (fail . show) pure (TE.decodeUtf8' bytes)
+sqlcReadUtf8 :: Database.HDBC.SqlValue -> IO Text
+sqlcReadUtf8 (Database.HDBC.SqlByteString _bytes) = either (fail . show) pure (Data.Text.Encoding.decodeUtf8' _bytes)
 sqlcReadUtf8 _ = fail "expected non-null YDB Utf8"
 
 data LookupRow = LookupRow
@@ -31,20 +31,18 @@ data LookupRow = LookupRow
   } deriving (Eq, Show)
 
 lookup :: Connection -> Text -> IO [LookupRow]
-lookup db pSearch =
-  bracket (H.prepare db sql) H.finish $ \stmt -> do
-    _ <- H.execute stmt
-      [ (H.SqlString . T.unpack) pSearch
-      , (H.SqlString . T.unpack) pSearch
-      ]
-    H.fetchAllRows' stmt >>= mapM decode
+lookup _db _pSearch =
+  bracket (Database.HDBC.prepare _db _sql) Database.HDBC.finish $ \_stmt -> do
+    _ <- Database.HDBC.execute _stmt [(Database.HDBC.SqlString . Data.Text.unpack) _pSearch]
+    Database.HDBC.fetchAllRows' _stmt >>= mapM _decode
   where
-    sql = "SELECT `id`, `email`, `nickname` FROM contacts\n" ++
-          "WHERE email = Unwrap(CAST(? AS Utf8)) OR nickname = Unwrap(CAST(? AS Utf8))\n" ++
+    _sql = "$search = Unwrap(CAST(? AS Utf8));\n" ++
+          "SELECT `id`, `email`, `nickname` FROM contacts\n" ++
+          "WHERE email = $search OR nickname = $search\n" ++
           "ORDER BY id;"
-    decode [v1, v2, v3] =
+    _decode [_v1, _v2, _v3] =
       LookupRow
-        <$> sqlcReadInt32 v1
-        <*> sqlcReadUtf8 v2
-        <*> sqlcOptional sqlcReadUtf8 v3
-    decode _ = fail "lookup: unexpected column count (expected 3)"
+        <$> sqlcReadInt32 _v1
+        <*> sqlcReadUtf8 _v2
+        <*> sqlcOptional sqlcReadUtf8 _v3
+    _decode _ = fail "lookup: unexpected column count (expected 3)"
