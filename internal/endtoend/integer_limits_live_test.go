@@ -197,7 +197,7 @@ func TestIntegerLimits(t *testing.T) {
 		t.Fatalf("maximum Uint64 offset: %v %v", maximum, err)
 	}
 	int64Diagnostic := "Failed to convert type: Int64 to Uint64"
-	if os.Getenv("SQLC_YDB_TEST_INT64_PAGINATION") == "1" {
+	if os.Getenv("SQLC_YDB_TEST_NIGHTLY") == "1" {
 		int64Diagnostic = ""
 		page, err := q.ReadInt64(ctx, ReadInt64Params{PageSize: 1, PageOffset: 1})
 		if err != nil || len(page) != 1 || page[0].ID != 2 {

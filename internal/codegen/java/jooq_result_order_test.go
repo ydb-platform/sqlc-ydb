@@ -21,7 +21,7 @@ SELECT "z"u AS z, 2 AS column2, 3, 4;`}})
 	files, err := Generate(analysis, Options{Package: "resultorder", Runtime: "jooq"})
 	require.NoError(t, err)
 	for _, file := range files {
-		require.False(t, strings.HasSuffix(file.Name, "Row.java") && !strings.Contains(string(file.Content), "Integer column2, Integer column3, Integer column4, String z"), "unexpected resolved row: %s", file.Content)
+		require.False(t, strings.HasSuffix(file.Name, "Row.java") && !strings.Contains(string(file.Content), "String z, Integer column2, Integer column3, Integer column4"), "unexpected resolved row: %s", file.Content)
 	}
 	t.Run("published dialect", func(t *testing.T) {
 		maven := os.Getenv("SQLC_YDB_TEST_MAVEN")
@@ -49,23 +49,22 @@ public class Main {
         try (var connection = new MockConnection(ctx -> {
             String sql = ctx.sql().replace("` + "`" + `", "").replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
             statements.add(sql);
-            if (!sql.equals("select 'z' z, 2 column2, 3, 4")) throw new AssertionError(sql);
+            if (!sql.equals("select 'z' z, 2 column2, 3 column3, 4 column4")) throw new AssertionError(sql);
             if (ctx.bindings().length != 0) throw new AssertionError(Arrays.toString(ctx.bindings()));
             var dsl = YDB.using();
             var column2 = field(name("column2"), YdbTypes.INT32);
             var column3 = field(name("column3"), YdbTypes.INT32);
             var column4 = field(name("column4"), YdbTypes.INT32);
             var z = field(name("z"), YdbTypes.UTF8);
-            // YDB returns collision-renamed expressions in lexical result-name order.
-            var result = dsl.newResult(column2, column3, column4, z);
-            result.add(dsl.newRecord(column2, column3, column4, z).values(2, 3, 4, "z"));
+            var result = dsl.newResult(z, column2, column3, column4);
+            result.add(dsl.newRecord(z, column2, column3, column4).values("z", 2, 3, 4));
             return new MockResult[]{new MockResult(1, result)};
         })) {
             var queries = new Queries(YDB.using(connection));
             var one = queries.readOne().orElseThrow();
-            if (!one.equals(new ReadOneRow(2, 3, 4, "z"))) throw new AssertionError(one);
+            if (!one.equals(new ReadOneRow("z", 2, 3, 4))) throw new AssertionError(one);
             var many = queries.readMany();
-            if (!many.equals(List.of(new ReadManyRow(2, 3, 4, "z")))) throw new AssertionError(many);
+            if (!many.equals(List.of(new ReadManyRow("z", 2, 3, 4)))) throw new AssertionError(many);
             if (statements.size() != 2) throw new AssertionError(statements);
         }
     }

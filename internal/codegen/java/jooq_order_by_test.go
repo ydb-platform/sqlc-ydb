@@ -138,8 +138,10 @@ public class Main {
             org.jooq.Result<?> result;
             switch (index) {
                 case 0, 7 -> {
-                    var rows = dsl.newResult(column0, column1);
-                    rows.add(dsl.newRecord(column0, column1).values(index == 0 ? 1 : 2, index == 0 ? 2 : 1));
+                    var first = index == 0 ? column0 : column1;
+                    var second = index == 0 ? column1 : column0;
+                    var rows = dsl.newResult(first, second);
+                    rows.add(dsl.newRecord(first, second).values(1, 2));
                     result = rows;
                 }
                 case 1 -> {
@@ -174,7 +176,7 @@ public class Main {
             if (!queries.shadow().equals(List.of(new ShadowRow(true)))) throw new AssertionError("shadow");
             if (!queries.qualified().equals(List.of(new QualifiedRow(1)))) throw new AssertionError("qualified");
             if (!queries.physical().equals(List.of(new PhysicalRow("x", 3)))) throw new AssertionError("physical");
-            if (!queries.collision().equals(List.of(new CollisionRow(2, 1)))) throw new AssertionError("collision");
+            if (!queries.collision().equals(List.of(new CollisionRow(1, 2)))) throw new AssertionError("collision");
             if (statements.size() != orders.size()) throw new AssertionError(statements);
         }
     }

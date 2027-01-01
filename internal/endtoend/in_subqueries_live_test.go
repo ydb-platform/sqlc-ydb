@@ -128,6 +128,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -213,10 +214,19 @@ func TestInSubqueries(t *testing.T) {
 		"(r.id,r.code) IN (SELECT(k.id,k.code,k.id) FROM "+table+"_keys k)",
 		"(r.id,r.code) IN (SELECT(k.code,k.id) FROM "+table+"_keys k)",
 		"r.id IN (SELECT k.code FROM "+table+"_keys k)",
+	} {
+		if err := driver.Query().Exec(ctx,"SELECT r.id FROM "+table+" r WHERE "+predicate+";");err == nil {t.Errorf("server accepted invalid IN: %s",predicate)}
+	}
+	for _,predicate := range []string{
 		"r.id IN (SELECT k.id FROM "+table+"_keys k WHERE k.id=r.id)",
 		"r.id IN (SELECT k.id FROM "+table+"_keys k WHERE value=10ul)",
 	} {
-		if err := driver.Query().Exec(ctx,"SELECT r.id FROM "+table+" r WHERE "+predicate+";");err == nil {t.Errorf("server accepted invalid/correlated IN: %s",predicate)}
+		statement := "SELECT r.id FROM "+table+" r WHERE "+predicate+";"
+		if os.Getenv("SQLC_YDB_TEST_NIGHTLY") == "1" {
+			checkInMetadata(t,ctx,driver,statement,[]string{"id"},[]string{"Uint64"})
+		} else if err := driver.Query().Exec(ctx,statement);err == nil {
+			t.Errorf("expected 26.3.1.8 to reject correlated IN: %s",predicate)
+		}
 	}
 	for _,keys := range [][]DeleteKeysKeysItem{nil,{},{{ID:1,Code:"wrong"},{ID:2,Code:"b"}}} {
 		if err := q.DeleteKeys(ctx,keys);err != nil {t.Fatal(err)}

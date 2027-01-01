@@ -1,9 +1,7 @@
 package analyzer
 
 import (
-	"cmp"
 	"fmt"
-	"slices"
 
 	"github.com/ydb-platform/sqlc-ydb/internal/model"
 	parser "github.com/ydb-platform/yql-parsers/go"
@@ -15,8 +13,7 @@ type implicitProjection struct {
 }
 
 // YQL reserves every authored name before allocating columnN from each
-// expression's projection ordinal. A collision discards its result order hint,
-// so the wire result then follows lexically ordered struct members.
+// expression's projection ordinal.
 func nameImplicitProjections(columns []model.Column, unnamed []implicitProjection, wildcard bool, rewrites *wildcardRewrites) {
 	if len(unnamed) == 0 {
 		return
@@ -27,7 +24,6 @@ func nameImplicitProjections(columns []model.Column, unnamed []implicitProjectio
 			reserved[column.ResultName()] = true
 		}
 	}
-	shifted := false
 	for _, projection := range unnamed {
 		ordinal := projection.ordinal
 		name := fmt.Sprintf("column%d", ordinal)
@@ -37,15 +33,11 @@ func nameImplicitProjections(columns []model.Column, unnamed []implicitProjectio
 		}
 		reserved[name] = true
 		columns[projection.column].Name = name
-		shifted = shifted || ordinal != projection.ordinal
-		if wildcard && rewrites != nil {
-			// Expanding '*' changes projection ordinals. Pin the authored implicit
-			// name so references such as ORDER BY column1 keep their meaning.
+		if rewrites != nil && (wildcard || ordinal != projection.ordinal) {
+			// Expansion changes ordinals, and YDB versions disagree on wire order
+			// after a name collision. An explicit alias fixes both.
 			offset := runeByteOffset(rewrites.source, projection.expression.GetStop().GetStop()+1)
 			rewrites.replacements = append(rewrites.replacements, wildcardReplacement{start: offset, end: offset, text: " AS " + quotedYQLIdentifier(name)})
 		}
-	}
-	if shifted {
-		slices.SortStableFunc(columns, func(a, b model.Column) int { return cmp.Compare(a.ResultName(), b.ResultName()) })
 	}
 }
