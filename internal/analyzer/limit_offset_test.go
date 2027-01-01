@@ -13,6 +13,8 @@ func TestDeclaredLimitOffsetTypes(t *testing.T) {
 		{"Int8", "Int8"},
 		{"Int16", "Int16"},
 		{"Int32", "Int32"},
+		{"Int64", "Int64"},
+		{"BigInt", "Int64"},
 		{"Uint8", "Uint8"},
 		{"Uint16", "Uint16"},
 		{"Uint32", "Uint32"},
@@ -76,6 +78,9 @@ func TestLimitOffsetScalarExpressions(t *testing.T) {
 		"SELECT id FROM records LIMIT 0 OFFSET 2u;",
 		"SELECT id FROM records LIMIT 18446744073709551615ul;",
 		"SELECT id FROM records LIMIT 9223372036854775807l OFFSET (1l);",
+		"SELECT id FROM records LIMIT CAST(1 AS Int64);",
+		"$n = 1l; SELECT id FROM records LIMIT $n;",
+		"DECLARE $n AS Int64; SELECT id FROM records LIMIT $n + 0l OFFSET $n;",
 		"SELECT id FROM records LIMIT 2147483648;",
 		"SELECT id FROM records LIMIT NULL OFFSET NULL;",
 		"SELECT id FROM records LIMIT 1 + 1 OFFSET CAST(0 AS Uint32);",
@@ -127,7 +132,7 @@ func TestLimitOffsetAcrossUnionArmsNeedsDeclare(t *testing.T) {
 
 func TestLimitOffsetDiagnostics(t *testing.T) {
 	for _, tc := range []struct{ sql, want string }{
-		{"DECLARE $n AS Int64; SELECT id FROM records LIMIT $n;", "LIMIT expression has unsupported type Int64"},
+		{"DECLARE $n AS Int64?; SELECT id FROM records LIMIT $n;", "LIMIT expression has unsupported type Optional<Int64>"},
 		{"DECLARE $n AS BigInt?; SELECT id FROM records LIMIT 2 OFFSET $n;", "OFFSET expression has unsupported type Optional<Int64>"},
 		{"DECLARE $n AS Utf8; SELECT id FROM records LIMIT $n, 2;", "OFFSET expression has unsupported type Utf8"},
 		{"DECLARE $n AS Optional<Optional<Int32>>; SELECT id FROM records LIMIT $n;", "LIMIT expression has unsupported type Optional<Optional<Int32>>"},
@@ -135,8 +140,7 @@ func TestLimitOffsetDiagnostics(t *testing.T) {
 		{"SELECT id FROM records WHERE label = $n LIMIT $n;", "LIMIT expression has unsupported type Optional<Utf8>"},
 		{"SELECT id FROM records WHERE id = $n AND label = $n LIMIT $n;", "incompatible inferred types"},
 		{"DECLARE $n AS Uint32; SELECT id FROM records LIMIT 0, $n / 2u;", "unsupported arithmetic operator"},
-		{"SELECT id FROM records LIMIT CAST(1 AS Int64);", "LIMIT expression has unsupported type Int64"},
-		{"$n = 1l; SELECT id FROM records LIMIT $n;", "LIMIT expression has unsupported type Int64"},
+		{"SELECT id FROM records LIMIT CAST(1 AS Int64?);", "LIMIT expression has unsupported type Optional<Int64>"},
 		{"SELECT id FROM records LIMIT 1.5;", "LIMIT expression has unsupported type Double"},
 		{"SELECT id FROM records LIMIT TRUE;", "LIMIT expression has unsupported type Bool"},
 		{"SELECT id FROM records LIMIT '2';", "LIMIT expression has unsupported type String"},

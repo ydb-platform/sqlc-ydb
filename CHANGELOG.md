@@ -5,6 +5,7 @@
 ### Added
 
 - Generate [Haskell](docs/haskell.md) query functions and row records for the YDB ODBC driver via HDBC-odbc.
+- Accept non-nullable `Int64` and `BigInt` parameters and expressions in [LIMIT and OFFSET](docs/compatibility.md) on YDB versions that support them.
 
 ## v0.15.0
 

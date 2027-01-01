@@ -346,6 +346,8 @@ jobs:
         run: go test -p 1 -count=1 -timeout=240s ./internal/endtoend -run '^(TestLiveYDBComputedDML|TestLiveYDBDatabaseAnalysis|TestLiveYDBConfiguredParameterTypes|TestLiveYDBWildcardSchemaEvolution|TestLiveYDBIndexes|TestLiveYDBIndexMetadata|TestLiveYDBVetPlanRules)$' -v
       - name: Verify integer aliases and pagination with nightly YDB
         timeout-minutes: 5
+        env:
+          SQLC_YDB_TEST_INT64_PAGINATION: "1"
         run: go test -p 1 -count=1 -timeout=240s ./internal/endtoend -run '^TestLiveYDBIntegerLimits$' -v
       - name: Verify TablePathPrefix namespaces with nightly YDB
         timeout-minutes: 5

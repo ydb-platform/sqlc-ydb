@@ -45,6 +45,7 @@ SELECT $tiny AS tiny, $small AS small, $regular AS regular, $other AS other, $bi
 		}
 	}
 	fmt.Fprintf(&queries, "-- name: ReadNull :many\nSELECT id FROM %s ORDER BY id LIMIT NULL OFFSET NULL;\n\n", table)
+	fmt.Fprintf(&queries, "-- name: ReadInt64 :many\nDECLARE $page_size AS Int64;\nDECLARE $page_offset AS BigInt;\nSELECT id FROM %s ORDER BY id LIMIT $page_size OFFSET $page_offset;\n\n", table)
 	fmt.Fprintf(&queries, "-- name: ReadLiteralInt64 :many\nSELECT id FROM %s ORDER BY id LIMIT 1l OFFSET 1l;\n\n", table)
 	fmt.Fprintf(&queries, "-- name: ReadMaxLiteralInt64 :many\nSELECT id FROM %s ORDER BY id LIMIT 9223372036854775807l;\n\n", table)
 	fmt.Fprintf(&queries, "-- name: ReadComma :many\nDECLARE $page_size AS Int;\nDECLARE $page_offset AS Uint32;\nSELECT id FROM %s ORDER BY id LIMIT $page_offset, $page_size;\n", table)
@@ -118,6 +119,7 @@ func integerLimitsRuntimeSource(dsn, table, schema, setup, sqlImport string, wid
 import (
 	"context"
 	` + sqlImport + `
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -194,33 +196,50 @@ func TestIntegerLimits(t *testing.T) {
 	if err != nil || len(maximum) != 0 {
 		t.Fatalf("maximum Uint64 offset: %v %v", maximum, err)
 	}
+	int64Diagnostic := "Failed to convert type: Int64 to Uint64"
+	if os.Getenv("SQLC_YDB_TEST_INT64_PAGINATION") == "1" {
+		int64Diagnostic = ""
+		page, err := q.ReadInt64(ctx, ReadInt64Params{PageSize: 1, PageOffset: 1})
+		if err != nil || len(page) != 1 || page[0].ID != 2 {
+			t.Fatalf("Int64 pagination: %v %v", page, err)
+		}
+		page, err = q.ReadInt64(ctx, ReadInt64Params{PageSize: -1})
+		if err != nil || len(page) != 3 {
+			t.Fatalf("negative Int64 limit: %v %v", page, err)
+		}
+	}
 	for _, tc := range []struct {
 		name, declaration, clause, diagnostic string
 		params query.ExecuteOption
 	}{
-		{"int64 limit", "DECLARE $n AS Int64;", "LIMIT $n", "Failed to convert type: Int64 to Uint64", query.WithParameters(ydb.ParamsBuilder().Param("$n").Int64(1).Build())},
-		{"int64 offset", "DECLARE $n AS Int64;", "LIMIT 1ul OFFSET $n", "Failed to convert type: Int64 to Uint64", query.WithParameters(ydb.ParamsBuilder().Param("$n").Int64(1).Build())},
+		{"int64 limit", "DECLARE $n AS Int64;", "LIMIT $n", int64Diagnostic, query.WithParameters(ydb.ParamsBuilder().Param("$n").Int64(1).Build())},
+		{"int64 offset", "DECLARE $n AS Int64;", "LIMIT 1ul OFFSET $n", int64Diagnostic, query.WithParameters(ydb.ParamsBuilder().Param("$n").Int64(1).Build())},
 		{"double", "DECLARE $n AS Double;", "LIMIT $n", "Failed to convert type: Double to Uint64", query.WithParameters(ydb.ParamsBuilder().Param("$n").Double(1.5).Build())},
 		{"bool", "DECLARE $n AS Bool;", "LIMIT $n", "coalesce types", query.WithParameters(ydb.ParamsBuilder().Param("$n").Bool(true).Build())},
 		{"utf8", "DECLARE $n AS Utf8;", "LIMIT 1ul OFFSET $n", "coalesce types", query.WithParameters(ydb.ParamsBuilder().Param("$n").Text("1").Build())},
-		{"cast int64", "", "LIMIT CAST(1 AS Int64)", "Failed to convert type: Int64 to Uint64", nil},
+		{"cast int64", "", "LIMIT CAST(1 AS Int64)", int64Diagnostic, nil},
+		{"bound optional int64", "DECLARE $n AS Int64?;", "LIMIT $n", "Failed to convert type", query.WithParameters(ydb.ParamsBuilder().Param("$n").BeginOptional().Int64(new(int64(1))).EndOptional().Build())},
 		{"optional int64", "", "LIMIT CAST(NULL AS Int64?)", "Failed to convert type", nil},
 		{"overflow", "", "LIMIT 18446744073709551616ul", "overflow", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sql := tc.declaration+"SELECT id FROM "+table+" ORDER BY id "+tc.clause+";"
-			err := driver.Query().Exec(ctx, sql, query.WithExecMode(query.ExecModeExplain))
-			if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
-				t.Fatalf("EXPLAIN should reject unsupported pagination: %v", err)
+			check := func(mode string, err error) {
+				t.Helper()
+				if tc.diagnostic == "" {
+					if err != nil {
+						t.Fatalf("%s rejected pagination: %v", mode, err)
+					}
+				} else if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
+					t.Fatalf("%s: expected %q, got %v", mode, tc.diagnostic, err)
+				}
 			}
+			check("EXPLAIN", driver.Query().Exec(ctx, sql, query.WithExecMode(query.ExecModeExplain)))
 			var opts []query.ExecuteOption
 			if tc.params != nil {
 				opts = append(opts, tc.params)
 			}
-			err = driver.Query().Exec(ctx, sql, opts...)
-			if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
-				t.Fatalf("execution should reject unsupported pagination: %v", err)
-			}
+			check("execution", driver.Query().Exec(ctx, sql, opts...))
 		})
 	}
 }
