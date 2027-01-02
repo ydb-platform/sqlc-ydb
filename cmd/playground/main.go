@@ -1,4 +1,4 @@
-// Command playground serves a local, offline sqlc-ydb editor.
+// Command playground serves the offline sqlc-ydb editor and MCP tools.
 package main
 
 import (
@@ -12,6 +12,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
 	"time"
@@ -22,15 +23,26 @@ import (
 	"github.com/ydb-platform/sqlc-ydb/internal/source"
 )
 
+const maxRequestBytes = 256 << 10
+
 //go:embed web
 var web embed.FS
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address")
+	schemaPath := flag.String("mcp-schema", "", "YQL schema file to load at startup for plain YQL MCP calls")
 	flag.Parse()
+	var schema string
+	if *schemaPath != "" {
+		data, err := os.ReadFile(*schemaPath)
+		if err != nil {
+			log.Fatal(err)
+		}
+		schema = string(data)
+	}
 	server := &http.Server{
 		Addr:         *addr,
-		Handler:      handler(),
+		Handler:      handler(schema),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  time.Minute,
@@ -45,19 +57,24 @@ type profile struct {
 	Config   string `json:"config"`
 }
 
-func handler() http.Handler {
+func preset(language, runtime string) (string, error) {
+	profiles, err := config.InitProfiles(language, runtime)
+	if err != nil {
+		return "", err
+	}
+	data, err := config.InitYAML(profiles)
+	return string(data), err
+}
+
+func handler(mcpSchema string) http.Handler {
 	var profiles []profile
 	for _, g := range config.Generators() {
 		for _, runtime := range g.Runtimes {
-			init, err := config.InitProfiles(g.Language, runtime)
+			yaml, err := preset(g.Language, runtime)
 			if err != nil {
 				panic(err)
 			}
-			yaml, err := config.InitYAML(init)
-			if err != nil {
-				panic(err)
-			}
-			profiles = append(profiles, profile{g.Language, runtime, string(yaml)})
+			profiles = append(profiles, profile{g.Language, runtime, yaml})
 		}
 	}
 	assets, err := fs.Sub(web, "web")
@@ -65,6 +82,9 @@ func handler() http.Handler {
 		panic(err)
 	}
 	mux := http.NewServeMux()
+	mcp := mcpHandler(mcpSchema)
+	mux.Handle("GET /mcp", mcp)
+	mux.Handle("POST /mcp", mcp)
 	mux.Handle("GET /", http.FileServerFS(assets))
 	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -76,9 +96,9 @@ func handler() http.Handler {
 }
 
 type input struct {
-	Schema string `json:"schema"`
-	Query  string `json:"query"`
-	Config string `json:"config"`
+	Schema string `json:"schema" jsonschema:"Contents of schema.sql (YQL DDL). Use an empty string for tableless queries."`
+	Query  string `json:"query" jsonschema:"Contents of query.sql including -- name: annotations for each query."`
+	Config string `json:"config" jsonschema:"Contents of sqlc.yaml v2 with one YDB SQL set using schema.sql and query.sql. Use relative output paths and no database settings."`
 }
 
 type file struct {
@@ -91,7 +111,7 @@ func readRequest(w http.ResponseWriter, r *http.Request, dst any) bool {
 		http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
 		return false
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<10))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBytes))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {

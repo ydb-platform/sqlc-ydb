@@ -10,7 +10,7 @@ import (
 )
 
 func TestEditConfigCatalogProfiles(t *testing.T) {
-	server := handler()
+	server := handler("")
 	for _, generator := range config.Generators() {
 		for _, runtime := range generator.Runtimes {
 			t.Run(generator.Language+"/"+runtime, func(t *testing.T) {
@@ -53,7 +53,7 @@ sql: # root comment
       python:
         out: py
 `
-	recorder := post(t, handler(), "/api/config", configEdit{
+	recorder := post(t, handler(""), "/api/config", configEdit{
 		Config: input,
 		Changes: map[string]map[string]any{
 			"go": {
@@ -97,7 +97,7 @@ sql:
     gen:
       go: {out: db}
 `
-	server := handler()
+	server := handler("")
 	for _, tc := range []struct {
 		edit configEdit
 		want string

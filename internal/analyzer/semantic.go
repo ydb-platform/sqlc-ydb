@@ -492,6 +492,51 @@ func inferFromConcatenation(concatenation *parser.Mul_subexprContext, declared, 
 	}
 }
 
+// InferCommand chooses a lossless result shape for unannotated YQL.
+// A single result defaults to a collection, even for a query with LIMIT 1.
+func InferCommand(source model.Source) (model.Command, error) {
+	parsed, diagnostics := parseYQL(source.Name, source.Text, 0)
+	if len(diagnostics) != 0 {
+		return "", diagnostics[0]
+	}
+	for _, token := range parsed.tokens {
+		if token.GetTokenType() == parser.YQLLexerCOMMENT {
+			if _, _, ok, message := parseAnnotation(token.GetText()); ok || message != "" {
+				return "", fmt.Errorf("%s: expected plain YQL without -- name: annotations", source.Name)
+			}
+		}
+	}
+	tree := collectQueryTree(parsed.tree)
+	switch countResults(tree.statements) {
+	case 0:
+		if len(tree.insert)+len(tree.updates)+len(tree.deletes) == 0 {
+			return "", fmt.Errorf("%s: expected a SELECT, INSERT/UPSERT, UPDATE or DELETE", source.Name)
+		}
+		return model.Exec, nil
+	case 1:
+		return model.Many, nil
+	default:
+		return model.Multi, nil
+	}
+}
+
+func countResults(statements []*parser.Sql_stmtContext) int {
+	results := 0
+	for _, statement := range statements {
+		core := statement.Sql_stmt_core()
+		if core == nil {
+			continue
+		}
+		if core.Select_stmt() != nil ||
+			core.Into_table_stmt() != nil && core.Into_table_stmt().Returning_columns_list() != nil ||
+			core.Update_stmt() != nil && core.Update_stmt().Returning_columns_list() != nil ||
+			core.Delete_stmt() != nil && core.Delete_stmt().Returning_columns_list() != nil {
+			results++
+		}
+	}
+	return results
+}
+
 func validateQueryStatements(block queryBlock, tree queryTree) []model.Diagnostic {
 	var diagnostics []model.Diagnostic
 	var dataStatements []*parser.Sql_stmtContext
@@ -558,16 +603,7 @@ func validateQueryStatements(block queryBlock, tree queryTree) []model.Diagnosti
 	if len(dataStatements) == 1 {
 		return nil
 	}
-	results := 0
-	for _, statement := range dataStatements {
-		core := statement.Sql_stmt_core()
-		if core.Select_stmt() != nil ||
-			core.Into_table_stmt() != nil && core.Into_table_stmt().Returning_columns_list() != nil ||
-			core.Update_stmt() != nil && core.Update_stmt().Returning_columns_list() != nil ||
-			core.Delete_stmt() != nil && core.Delete_stmt().Returning_columns_list() != nil {
-			results++
-		}
-	}
+	results := countResults(dataStatements)
 	message := ""
 	switch {
 	case results > 1:

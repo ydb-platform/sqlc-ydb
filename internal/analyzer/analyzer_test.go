@@ -568,3 +568,28 @@ SELECT id FROM authors WHERE id = $local OR name = $local;`}},
 	)
 	require.ErrorContains(t, err, "local $local is constrained by incompatible column types")
 }
+
+func TestInferCommand(t *testing.T) {
+	for _, tc := range []struct {
+		sql  string
+		want model.Command
+	}{
+		{"DECLARE $id AS Int64; SELECT id FROM authors WHERE id = $id LIMIT 1;", model.Many},
+		{"-- SELECT 1;\nUPDATE authors SET name = 'RETURNING'u WHERE id = $id;", model.Exec},
+		{"INSERT INTO authors (id) SELECT id FROM others;", model.Exec},
+		{"UPSERT INTO authors (id) VALUES ($id) RETURNING id;", model.Many},
+		{"UPDATE authors SET name = $name WHERE id = $id RETURNING id;", model.Many},
+		{"DELETE FROM authors WHERE id = $id RETURNING id;", model.Many},
+		{"DELETE FROM authors; SELECT 1 AS n;", model.Many},
+		{"SELECT '-- name: Fake :exec'u AS note UNION ALL SELECT 'ok'u AS note;", model.Many},
+		{"SELECT 1 AS a; SELECT 2 AS b;", model.Multi},
+	} {
+		got, err := InferCommand(model.Source{Name: "query.sql", Text: tc.sql})
+		require.NoError(t, err, tc.sql)
+		require.Equal(t, tc.want, got, tc.sql)
+	}
+	for _, sql := range []string{"", "SELECT (", "DECLARE $id AS Int64;", "-- name: Existing :one\nSELECT 1;", "SELECT 1;\n-- sqlc -- name: Hidden :many\nSELECT 2;"} {
+		_, err := InferCommand(model.Source{Name: "query.sql", Text: sql})
+		require.ErrorContains(t, err, "query.sql", sql)
+	}
+}

@@ -4,7 +4,7 @@
 
 ### Added
 
-- Add a [local playground](README.md#playground) with visual and YAML editors to compare generated files across languages and frameworks.
+- Add a [local playground](README.md#playground) with visual and YAML editors and [MCP tools](README.md#mcp-for-coding-agents) to generate code from plain YQL or a full configuration.
 - Generate [Ruby](docs/ruby.md) methods and [R](docs/r.md) functions for YDB via ODBC.
 - Generate [Haskell](docs/haskell.md) query functions and row records for the YDB ODBC driver via HDBC-odbc.
 - Generate [Erlang and Elixir](docs/beam.md) and [Lua](docs/lua.md) query functions for the YDB ODBC driver.

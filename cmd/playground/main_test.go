@@ -32,7 +32,7 @@ func post(t *testing.T, server http.Handler, path string, in any) *httptest.Resp
 }
 
 func TestGenerateEveryProfileMatchesCLI(t *testing.T) {
-	server := handler()
+	server := handler("")
 	recorder := httptest.NewRecorder()
 	server.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/profiles", nil))
 	require.Equal(t, http.StatusOK, recorder.Code)
@@ -95,7 +95,7 @@ sql:
       python: {out: py, emit_async_querier: true}
 `,
 	}
-	recorder := post(t, handler(), "/generate", in)
+	recorder := post(t, handler(""), "/generate", in)
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 	var files []file
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &files))
@@ -108,7 +108,7 @@ sql:
 }
 
 func TestGenerateRejectsInvalidRequests(t *testing.T) {
-	server := handler()
+	server := handler("")
 	const valid = `version: "2"
 sql:
   - engine: ydb
@@ -136,7 +136,7 @@ sql:
 }
 
 func TestPlaygroundHTTP(t *testing.T) {
-	server := handler()
+	server := handler("")
 	for _, path := range []string{"/", "/style.css", "/playground.js", "/config.js"} {
 		recorder := httptest.NewRecorder()
 		server.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
