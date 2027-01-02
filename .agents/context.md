@@ -9,6 +9,7 @@ Read [decisions](decisions.md) before changing the analysis/generation boundary 
 | Area | Responsibility |
 | --- | --- |
 | `cmd/sqlc-ydb`, `internal/cli` | Commands, pipeline orchestration, output validation and file IO |
+| `cmd/playground` | Embedded web editor and in-memory generation through `internal/cli` |
 | `internal/database` | Direct public YDB gRPC metadata reads and non-executing query compilation |
 | `internal/update` | Stable-release checks, SHA256-verified downloads and replacement of the real executable |
 | `internal/config` | Strict version 2 config parsing and the shared option catalog for defaults, init, help and generated documentation |

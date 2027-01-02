@@ -71,6 +71,18 @@ Links open integration tests using generated helpers. A single-query example sho
 
 All targets are built into the executable. Only the generated application needs the selected runtime library. Configuration, generated APIs and type coverage are documented in the [target reference](docs/targets.md).
 
+## Playground
+
+Run the playground from the repository root with Go 1.26 and open [http://127.0.0.1:8080](http://127.0.0.1:8080). Use `-addr` to change the listen address.
+
+```sh
+go run ./cmd/playground
+```
+
+Edit `schema.sql` and `query.sql`, then switch languages and frameworks to compare the generated files. Each preset loads the corresponding `sqlc-ydb init` configuration. Edit `sqlc.yaml` to change options or add multiple languages under `gen`. Select **Custom config** to return to your edited YAML after trying another preset.
+
+The playground runs the built-in generator offline in memory. It accepts one SQL query set with the two filenames above, relative output paths and no database connection settings. The JSON request limit is 256 KiB. **Copy link** includes all three inputs in the URL fragment. Share it only with people who should see the inputs and can reach a playground server.
+
 ## Quick start
 
 Build with Go 1.26:

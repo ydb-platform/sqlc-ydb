@@ -373,167 +373,24 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 		if !generate {
 			continue
 		}
-		if s.Gen.Go == nil && s.Gen.Python == nil && s.Gen.CPP == nil && s.Gen.CSharp == nil &&
-			s.Gen.Java == nil && s.Gen.Kotlin == nil && s.Gen.TypeScript == nil && s.Gen.Rust == nil &&
-			s.Gen.PHP == nil && s.Gen.Haskell == nil && s.Gen.Ruby == nil && s.Gen.R == nil &&
-			s.Gen.Erlang == nil && s.Gen.Elixir == nil && s.Gen.Lua == nil {
-			return nil, errors.New("generation requires a built-in generator in gen")
+		files, err := generateFiles(s, result)
+		if err != nil {
+			return nil, err
 		}
-		add := func(dir string, files []model.File) error {
-			if !filepath.IsAbs(dir) {
-				dir = filepath.Join(c.Dir, dir)
+		for _, f := range files {
+			path := f.Name
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(c.Dir, path)
 			}
-			for _, f := range files {
-				if !filepath.IsLocal(f.Name) || f.Name == "." {
-					return fmt.Errorf("generator returned invalid file name %q", f.Name)
-				}
-				path := filepath.Join(dir, f.Name)
-				key, err := canonicalPath(path)
-				if err != nil {
-					return err
-				}
-				if seen[key] {
-					return fmt.Errorf("multiple generators write %s; use distinct output directories", path)
-				}
-				seen[key] = true
-				outputs = append(outputs, output{path: path, content: f.Content})
-			}
-			return nil
-		}
-		if g := s.Gen.Go; g != nil {
-			files, err := golang.Generate(result, golang.Options{Package: g.Package, Runtime: g.SQLPackage, Rename: g.Rename, Overrides: g.Overrides, BuildTags: g.BuildTags, EmitDBTags: g.EmitDBTags, EmitJSONTags: g.EmitJSONTags, JSONTagsCaseStyle: g.JSONTagsCaseStyle, EmitInterface: g.EmitInterface, EmitEmptySlices: g.EmitEmptySlices, EmitExportedQueries: g.EmitExportedQueries, QueryParameterLimit: g.QueryParameterLimit})
+			key, err := canonicalPath(path)
 			if err != nil {
-				return nil, fmt.Errorf("Go generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
 				return nil, err
 			}
-		}
-		if p := s.Gen.Python; p != nil {
-			files, err := python.Generate(result, python.Options{Runtime: p.Runtime, EmitSyncQuerier: p.EmitSyncQuerier, EmitAsyncQuerier: p.EmitAsyncQuerier})
-			if err != nil {
-				return nil, fmt.Errorf("Python generation: %w", err)
+			if seen[key] {
+				return nil, fmt.Errorf("multiple generators write %s; use distinct output directories", path)
 			}
-			if err := add(p.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.CSharp; g != nil {
-			files, err := csharp.Generate(result, csharp.Options{Namespace: g.Namespace, Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("C# generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.Java; g != nil {
-			files, err := java.Generate(result, java.Options{Package: g.Package, Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("Java generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.Kotlin; g != nil {
-			files, err := kotlin.Generate(result, kotlin.Options{Package: g.Package, Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("Kotlin generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.CPP; g != nil {
-			files, err := cpp.Generate(result, cpp.Options{Namespace: g.Namespace, Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("C++ generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.TypeScript; g != nil {
-			files, err := typescript.Generate(result, typescript.Options{Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("TypeScript generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.Rust; g != nil {
-			files, err := rust.Generate(result, rust.Options{Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("Rust generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.PHP; g != nil {
-			files, err := php.Generate(result, php.Options{Namespace: g.Namespace, Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("PHP generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.Haskell; g != nil {
-			files, err := haskell.Generate(result, haskell.Options{Module: g.Module, Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("Haskell generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.Ruby; g != nil {
-			files, err := ruby.Generate(result, ruby.Options{Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("Ruby generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.R; g != nil {
-			files, err := r.Generate(result, r.Options{Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("R generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.Erlang; g != nil {
-			files, err := beam.GenerateErlang(result, beam.Options{Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("Erlang generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.Elixir; g != nil {
-			files, err := beam.GenerateElixir(result, beam.Options{Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("Elixir generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
-		}
-		if g := s.Gen.Lua; g != nil {
-			files, err := lua.Generate(result, lua.Options{Runtime: g.Runtime})
-			if err != nil {
-				return nil, fmt.Errorf("Lua generation: %w", err)
-			}
-			if err := add(g.Out, files); err != nil {
-				return nil, err
-			}
+			seen[key] = true
+			outputs = append(outputs, output{path: path, content: f.Content})
 		}
 	}
 	for _, f := range outputs {
@@ -551,6 +408,171 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 		}
 	}
 	sort.Slice(outputs, func(i, j int) bool { return outputs[i].path < outputs[j].path })
+	return outputs, nil
+}
+
+// GenerateOffline analyzes in-memory sources without resolving paths or connecting to YDB.
+func GenerateOffline(s config.SQL, schemas, queries []model.Source) ([]model.File, error) {
+	result, err := analyzeSources("", s, schemas, queries, true)
+	if err != nil {
+		return nil, err
+	}
+	return generateFiles(s, result)
+}
+
+func generateFiles(s config.SQL, result *model.AnalysisResult) ([]model.File, error) {
+	if s.Gen.Go == nil && s.Gen.Python == nil && s.Gen.CPP == nil && s.Gen.CSharp == nil &&
+		s.Gen.Java == nil && s.Gen.Kotlin == nil && s.Gen.TypeScript == nil && s.Gen.Rust == nil &&
+		s.Gen.PHP == nil && s.Gen.Haskell == nil && s.Gen.Ruby == nil && s.Gen.R == nil &&
+		s.Gen.Erlang == nil && s.Gen.Elixir == nil && s.Gen.Lua == nil {
+		return nil, errors.New("generation requires a built-in generator in gen")
+	}
+	var outputs []model.File
+	add := func(dir string, files []model.File) error {
+		for _, f := range files {
+			if !filepath.IsLocal(f.Name) || f.Name == "." {
+				return fmt.Errorf("generator returned invalid file name %q", f.Name)
+			}
+			f.Name = filepath.Join(dir, f.Name)
+			outputs = append(outputs, f)
+		}
+		return nil
+	}
+	if g := s.Gen.Go; g != nil {
+		files, err := golang.Generate(result, golang.Options{Package: g.Package, Runtime: g.SQLPackage, Rename: g.Rename, Overrides: g.Overrides, BuildTags: g.BuildTags, EmitDBTags: g.EmitDBTags, EmitJSONTags: g.EmitJSONTags, JSONTagsCaseStyle: g.JSONTagsCaseStyle, EmitInterface: g.EmitInterface, EmitEmptySlices: g.EmitEmptySlices, EmitExportedQueries: g.EmitExportedQueries, QueryParameterLimit: g.QueryParameterLimit})
+		if err != nil {
+			return nil, fmt.Errorf("Go generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if p := s.Gen.Python; p != nil {
+		files, err := python.Generate(result, python.Options{Runtime: p.Runtime, EmitSyncQuerier: p.EmitSyncQuerier, EmitAsyncQuerier: p.EmitAsyncQuerier})
+		if err != nil {
+			return nil, fmt.Errorf("Python generation: %w", err)
+		}
+		if err := add(p.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.CSharp; g != nil {
+		files, err := csharp.Generate(result, csharp.Options{Namespace: g.Namespace, Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("C# generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.Java; g != nil {
+		files, err := java.Generate(result, java.Options{Package: g.Package, Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("Java generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.Kotlin; g != nil {
+		files, err := kotlin.Generate(result, kotlin.Options{Package: g.Package, Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("Kotlin generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.CPP; g != nil {
+		files, err := cpp.Generate(result, cpp.Options{Namespace: g.Namespace, Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("C++ generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.TypeScript; g != nil {
+		files, err := typescript.Generate(result, typescript.Options{Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("TypeScript generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.Rust; g != nil {
+		files, err := rust.Generate(result, rust.Options{Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("Rust generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.PHP; g != nil {
+		files, err := php.Generate(result, php.Options{Namespace: g.Namespace, Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("PHP generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.Haskell; g != nil {
+		files, err := haskell.Generate(result, haskell.Options{Module: g.Module, Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("Haskell generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.Ruby; g != nil {
+		files, err := ruby.Generate(result, ruby.Options{Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("Ruby generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.R; g != nil {
+		files, err := r.Generate(result, r.Options{Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("R generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.Erlang; g != nil {
+		files, err := beam.GenerateErlang(result, beam.Options{Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("Erlang generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.Elixir; g != nil {
+		files, err := beam.GenerateElixir(result, beam.Options{Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("Elixir generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.Lua; g != nil {
+		files, err := lua.Generate(result, lua.Options{Runtime: g.Runtime})
+		if err != nil {
+			return nil, fmt.Errorf("Lua generation: %w", err)
+		}
+		if err := add(g.Out, files); err != nil {
+			return nil, err
+		}
+	}
 	return outputs, nil
 }
 

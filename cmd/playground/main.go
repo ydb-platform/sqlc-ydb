@@ -1,0 +1,152 @@
+// Command playground serves a local, offline sqlc-ydb editor.
+package main
+
+import (
+	"embed"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"mime"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/ydb-platform/sqlc-ydb/internal/cli"
+	"github.com/ydb-platform/sqlc-ydb/internal/config"
+	"github.com/ydb-platform/sqlc-ydb/internal/model"
+	"github.com/ydb-platform/sqlc-ydb/internal/source"
+)
+
+//go:embed web
+var web embed.FS
+
+func main() {
+	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address")
+	flag.Parse()
+	server := &http.Server{
+		Addr:         *addr,
+		Handler:      handler(),
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  time.Minute,
+	}
+	log.Printf("sqlc-ydb playground at http://%s", *addr)
+	log.Fatal(server.ListenAndServe())
+}
+
+type profile struct {
+	Language string `json:"language"`
+	Runtime  string `json:"runtime"`
+	Config   string `json:"config"`
+}
+
+func handler() http.Handler {
+	var profiles []profile
+	for _, g := range config.Generators() {
+		for _, runtime := range g.Runtimes {
+			init, err := config.InitProfiles(g.Language, runtime)
+			if err != nil {
+				panic(err)
+			}
+			yaml, err := config.InitYAML(init)
+			if err != nil {
+				panic(err)
+			}
+			profiles = append(profiles, profile{g.Language, runtime, string(yaml)})
+		}
+	}
+	assets, err := fs.Sub(web, "web")
+	if err != nil {
+		panic(err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /", http.FileServerFS(assets))
+	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(profiles)
+	})
+	mux.HandleFunc("POST /generate", generate)
+	return http.NewCrossOriginProtection().Handler(mux)
+}
+
+type input struct {
+	Schema string `json:"schema"`
+	Query  string `json:"query"`
+	Config string `json:"config"`
+}
+
+type file struct {
+	Name     string `json:"name"`
+	Contents string `json:"contents"`
+}
+
+func generate(w http.ResponseWriter, r *http.Request) {
+	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType != "application/json" {
+		http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<10))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "Playground input exceeds 256 KiB", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	var in input
+	if err := json.Unmarshal(body, &in); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	files, err := in.generate()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(files)
+}
+
+func (in input) generate() ([]file, error) {
+	c, err := config.Parse([]byte(in.Config))
+	if err != nil {
+		return nil, fmt.Errorf("sqlc.yaml: %w", err)
+	}
+	if len(c.SQL) != 1 {
+		return nil, errors.New("playground requires one SQL query set; put multiple generators under gen")
+	}
+	s := c.SQL[0]
+	if s.Database != nil || s.DatabaseEnabled() {
+		return nil, errors.New("playground runs offline; remove database settings from sqlc.yaml")
+	}
+	if !slices.Equal(s.Schema, config.Paths{"schema.sql"}) || !slices.Equal(s.Queries, config.Paths{"query.sql"}) {
+		return nil, errors.New("playground requires schema: schema.sql and queries: query.sql")
+	}
+	schemas := []model.Source{{Name: "schema.sql", Text: source.UpMigration(in.Schema)}}
+	queries := []model.Source{{Name: "query.sql", Text: in.Query}}
+	files, err := cli.GenerateOffline(s, schemas, queries)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]file, 0, len(files))
+	seen := make(map[string]bool)
+	for _, f := range files {
+		if !filepath.IsLocal(f.Name) {
+			return nil, fmt.Errorf("playground requires relative output paths, got %q", f.Name)
+		}
+		name := filepath.ToSlash(f.Name)
+		if seen[name] {
+			return nil, fmt.Errorf("multiple generators write %s; use distinct output directories", name)
+		}
+		seen[name] = true
+		out = append(out, file{name, string(f.Content)})
+	}
+	return out, nil
+}
