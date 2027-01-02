@@ -71,6 +71,34 @@ Links open integration tests using generated helpers. A single-query example sho
 
 All targets are built into the executable. Only the generated application needs the selected runtime library. Configuration, generated APIs and type coverage are documented in the [target reference](docs/targets.md).
 
+## Playground
+
+Run the playground from the repository root with Go 1.26 and open [http://127.0.0.1:8080](http://127.0.0.1:8080). Use `-addr` to change the listen address.
+
+```sh
+go run ./cmd/playground
+```
+
+Edit `schema.sql` and `query.sql`, then switch languages and frameworks to compare the generated files. Each preset loads the corresponding `sqlc-ydb init` configuration. On the `sqlc.yaml` tab, choose **Visual** for the selected generators’ options or **YAML** to edit the full configuration, including multiple languages under `gen`. Use **YAML** for generators with anchors, aliases or merge keys and for `rename` or `overrides` entries with comments. **Docs** opens the [generator reference](docs/targets.md) on GitHub. Select **Custom config** to return to your edited YAML after trying another preset.
+
+The playground runs the built-in generator offline in memory. It accepts one SQL query set with the two filenames above, relative output paths using `/` and no database connection settings. The JSON request limit is 256 KiB. **Copy link** includes all three inputs in the URL fragment. Share it only with people who should see the inputs and can reach a playground server.
+
+### MCP for coding agents
+
+The same process serves [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#streamable-http) at `http://127.0.0.1:8080/mcp`. To let an agent work from a query and a language alone, start the playground with your schema and connect your client. For Codex, run the second command in another terminal.
+
+```sh
+go run ./cmd/playground -mcp-schema examples/authors/schema.sql
+codex mcp add sqlc-ydb --url http://127.0.0.1:8080/mcp
+```
+
+- **`sqlc_ydb_generate_from_yql`** accepts plain YQL. For example, `{"language":"go","query":"SELECT id, name FROM authors WHERE id = $id;"}` generates a `RunQuery` helper. Set `name` to rename it, `runtime` to select a [framework](docs/targets.md) (defaults match `sqlc-ydb init --language`) and `single_row: true` to request one row. SELECT and DML with RETURNING default to a collection. Writes without results use `:exec`. Multiple SELECTs use [`:multi`](docs/multiple-result-sets.md) on supported targets. The response includes the annotated `query` and generated `config` for further editing.
+- **`sqlc_ydb_generate`** accepts `schema`, `query` and `config` as the complete text of the three playground files. Use this for named queries, custom options or several generators.
+
+Both tools return `files` with relative `name` and full `contents`. The agent chooses which files to save. The server never executes YQL or writes project files.
+
+The plain YQL tool accepts inline `schema` DDL in place of the startup schema. Tableless queries need neither. For tables, provide the real definitions so the analyzer can resolve column and parameter types. The server reads `-mcp-schema` once at startup. Keep it on a trusted interface because any connected client can obtain generated models for that schema. Browser edits stay separate from MCP calls.
+
 ## Quick start
 
 Build with Go 1.26:

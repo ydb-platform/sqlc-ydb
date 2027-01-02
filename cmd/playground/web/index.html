@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sqlc-ydb Playground</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="playground.js"></script>
+</head>
+<body>
+  <header>
+    <h1>
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <path fill="#3367ec" d="M1 4h8l7 10 7-10h8L20 20v8h-8v-8z"/>
+        <path fill="#62c6ff" d="M1 4h8l11 16v8z"/>
+      </svg>
+      sqlc-ydb <span>Playground</span>
+    </h1>
+    <a href="https://github.com/ydb-platform/sqlc-ydb/blob/main/docs/targets.md" target="_blank" rel="noreferrer" title="Open generator options on GitHub in a new tab">
+      <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+      Docs
+    </a>
+    <button id="share" title="Copy a link containing the schema, queries and configuration. Anyone with the link can read them.">
+      <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
+      Copy link
+    </button>
+  </header>
+  <main>
+    <div class="toolbar">
+      <label>Language <select id="language"></select></label>
+      <label>Framework <select id="runtime"></select></label>
+      <label class="auto"><input type="checkbox" id="auto" checked> Auto-generate</label>
+      <button id="generate" title="Generate (Ctrl or ⌘ + Enter)">
+        <svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l14-8z"/></svg>
+        Generate
+      </button>
+    </div>
+    <div class="workspace">
+      <section aria-label="Input">
+        <nav aria-label="Input files">
+          <strong>Input</strong>
+          <button data-id="schema">schema.sql</button>
+          <button data-id="query" aria-pressed="true">query.sql</button>
+          <button data-id="config">sqlc.yaml</button>
+        </nav>
+        <div id="modes" hidden>
+          <div role="group" aria-label="Configuration editor">
+            <button id="visual" aria-pressed="true">
+              <svg viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 18h9m5 0h4"/><circle cx="9.5" cy="6" r="2.5"/><circle cx="14.5" cy="18" r="2.5"/></svg>
+              Visual
+            </button>
+            <button id="yaml" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="m7 6-5 6 5 6m10-12 5 6-5 6M14 4l-4 16"/></svg>
+              YAML
+            </button>
+          </div>
+          <span id="config-message" role="alert"></span>
+        </div>
+        <div id="settings" hidden></div>
+        <div class="editor" id="input">
+          <pre class="lines" aria-hidden="true"></pre>
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea id="schema" aria-label="schema.sql" wrap="off" spellcheck="false" hidden>CREATE TABLE authors (
+    id Int64 NOT NULL,
+    name Utf8 NOT NULL,
+    bio Utf8,
+    PRIMARY KEY (id)
+);
+</textarea>
+          <textarea id="query" aria-label="query.sql" wrap="off" spellcheck="false">-- name: GetAuthor :one
+SELECT * FROM authors
+WHERE id = $author_id;
+
+-- name: ListAuthors :many
+SELECT id, name FROM authors
+ORDER BY name;
+
+-- name: UpsertAuthor :exec
+UPSERT INTO authors (id, name, bio)
+VALUES ($author_id, $name, $bio);
+
+-- name: DeleteAuthor :exec
+DELETE FROM authors
+WHERE id = $author_id;
+</textarea>
+          <textarea id="config" aria-label="sqlc.yaml" wrap="off" spellcheck="false" hidden></textarea>
+        </div>
+        <footer>
+          <span id="format">YQL</span>
+          <span id="cursor"></span>
+        </footer>
+      </section>
+      <section aria-label="Output">
+        <nav aria-label="Output files">
+          <strong>Output</strong>
+          <div id="files"></div>
+        </nav>
+        <div class="editor" id="output">
+          <pre class="lines" aria-hidden="true"></pre>
+          <pre id="code" tabindex="0" aria-label="Generated code"></pre>
+        </div>
+        <pre id="error" role="alert" hidden></pre>
+        <footer>
+          <span id="status" role="status">Loading…</span>
+          <button id="copy" disabled>
+            <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></svg>
+            Copy
+          </button>
+          <a id="download" download title="Download current file" aria-label="Download current file">
+            <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>
+          </a>
+        </footer>
+      </section>
+    </div>
+  </main>
+  <noscript>Enable JavaScript to use the playground.</noscript>
+</body>
+</html>

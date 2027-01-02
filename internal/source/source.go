@@ -70,7 +70,7 @@ func Read(base string, patterns []string, schema bool) ([]model.Source, error) {
 			}
 			contents := string(data)
 			if schema {
-				contents = upMigration(contents)
+				contents = UpMigration(contents)
 			}
 			out = append(out, model.Source{Name: file, Text: contents})
 		}
@@ -81,9 +81,9 @@ func Read(base string, patterns []string, schema bool) ([]model.Source, error) {
 	return out, nil
 }
 
-// Identify directives in actual comment tokens, so text inside a YQL string
+// UpMigration identifies directives in actual comment tokens, so text inside a YQL string
 // cannot accidentally truncate a migration. Offsets from ANTLR are rune offsets.
-func upMigration(text string) string {
+func UpMigration(text string) string {
 	lexer := yql.NewYQLLexer(antlr.NewInputStream(text))
 	lexer.RemoveErrorListeners()
 	for {

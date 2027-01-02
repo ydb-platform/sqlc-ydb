@@ -34,7 +34,7 @@ func TestPathsAndMigrations(t *testing.T) {
 
 func TestRollbackMarkerInLiteral(t *testing.T) {
 	for _, s := range []string{"SELECT '-- +goose Down';", "SELECT @@\n-- +goose Down\n@@;", "SELECT 'привет';\n-- unrelated comment\nSELECT 1;"} {
-		require.Equal(t, s, upMigration(s), "literal truncated")
+		require.Equal(t, s, UpMigration(s), "literal truncated")
 	}
 }
 
@@ -44,11 +44,11 @@ func TestRollbackMarkerBoundary(t *testing.T) {
 	for _, marker := range []string{"-- +goose Down", "-- +migrate Down", "---- create above / drop below ----", "-- migrate:down"} {
 		for _, suffix := range []string{"stream", "_note"} {
 			text := before + marker + suffix + after
-			require.Equal(t, text, upMigration(text), "ordinary comment truncated schema")
+			require.Equal(t, text, UpMigration(text), "ordinary comment truncated schema")
 		}
 		for _, suffix := range []string{"", " transaction", "\ttransaction"} {
 			text := before + marker + suffix + after
-			require.Equal(t, before, upMigration(text), "rollback directive was not recognized")
+			require.Equal(t, before, UpMigration(text), "rollback directive was not recognized")
 		}
 	}
 }
