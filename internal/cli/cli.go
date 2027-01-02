@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -336,7 +338,7 @@ type output struct {
 // Complete all analyses and generation before modifying any output files.
 func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 	var outputs []output
-	seen := map[string]bool{}
+	paths := outputPaths{}
 	configPath, err := canonicalPath(c.Path)
 	if err != nil {
 		return nil, err
@@ -386,26 +388,14 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 			if err != nil {
 				return nil, err
 			}
-			if seen[key] {
-				return nil, fmt.Errorf("multiple generators write %s; use distinct output directories", path)
+			if err := paths.add(key, path); err != nil {
+				return nil, err
 			}
-			seen[key] = true
 			outputs = append(outputs, output{path: path, content: f.Content})
 		}
 	}
-	for _, f := range outputs {
-		key, err := canonicalPath(f.path)
-		if err != nil {
-			return nil, err
-		}
-		if inputs[key] {
-			return nil, fmt.Errorf("generated file would overwrite input %s", f.path)
-		}
-		for dir := filepath.Dir(key); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-			if seen[dir] {
-				return nil, fmt.Errorf("output path conflict: %s is both a generated file and a directory for %s; use distinct output directories", dir, f.path)
-			}
-		}
+	if err := paths.check(inputs); err != nil {
+		return nil, err
 	}
 	sort.Slice(outputs, func(i, j int) bool { return outputs[i].path < outputs[j].path })
 	return outputs, nil
@@ -417,7 +407,46 @@ func GenerateOffline(s config.SQL, schemas, queries []model.Source) ([]model.Fil
 	if err != nil {
 		return nil, err
 	}
-	return generateFiles(s, result)
+	files, err := generateFiles(s, result)
+	if err != nil {
+		return nil, err
+	}
+	paths := outputPaths{}
+	for _, file := range files {
+		if err := paths.add(file.Name, file.Name); err != nil {
+			return nil, err
+		}
+	}
+	if err := paths.check(nil); err != nil {
+		return nil, err
+	}
+	return files, nil
+}
+
+// The CLI keys paths by their resolved filesystem location. In-memory generation
+// uses the relative names directly and never resolves symlinks on the host.
+type outputPaths map[string]string
+
+func (paths outputPaths) add(key, path string) error {
+	if _, exists := paths[key]; exists {
+		return fmt.Errorf("multiple generators write %s; use distinct output directories", path)
+	}
+	paths[key] = path
+	return nil
+}
+
+func (paths outputPaths) check(inputs map[string]bool) error {
+	for _, key := range slices.Sorted(maps.Keys(paths)) {
+		if inputs[key] {
+			return fmt.Errorf("generated file would overwrite input %s", paths[key])
+		}
+		for dir := filepath.Dir(key); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+			if _, exists := paths[dir]; exists {
+				return fmt.Errorf("output path conflict: %s is both a generated file and a directory for %s; use distinct output directories", dir, paths[key])
+			}
+		}
+	}
+	return nil
 }
 
 func generateFiles(s config.SQL, result *model.AnalysisResult) ([]model.File, error) {

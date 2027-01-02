@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/ydb-platform/sqlc-ydb/internal/cli"
@@ -164,16 +165,11 @@ func (in input) generate() ([]file, error) {
 		return nil, err
 	}
 	out := make([]file, 0, len(files))
-	seen := make(map[string]bool)
 	for _, f := range files {
-		if !filepath.IsLocal(f.Name) {
-			return nil, fmt.Errorf("playground requires relative output paths, got %q", f.Name)
-		}
 		name := filepath.ToSlash(f.Name)
-		if seen[name] {
-			return nil, fmt.Errorf("multiple generators write %s; use distinct output directories", name)
+		if !filepath.IsLocal(f.Name) || strings.ContainsAny(name, "\\:\x00") {
+			return nil, fmt.Errorf("playground requires portable relative output paths, got %q", name)
 		}
-		seen[name] = true
 		out = append(out, file{name, string(f.Content)})
 	}
 	return out, nil

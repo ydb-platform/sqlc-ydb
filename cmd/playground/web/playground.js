@@ -48,7 +48,7 @@ language.onchange = () => {
 };
 runtime.onchange = async () => {
   if (draft && !await syncConfig()) {
-    useCustomConfig();
+    if (draft) useCustomConfig();
     return;
   }
   useProfile();
@@ -105,22 +105,25 @@ function renderInput() {
   cursor();
 }
 
-async function syncConfig() {
-  const edit = draft;
-  if (!edit) return true;
+function syncConfig() {
   const invalid = settings.querySelector("input:invalid");
   if (invalid) {
     message.textContent = invalid.name + " — " + invalid.validationMessage;
     return false;
   }
+  return draft.pending ??= saveConfig(draft);
+}
+
+async function saveConfig(edit) {
   try {
     const yaml = await configRequest(edit.source, edit.changes);
-    if (edit !== draft) return !draft;
+    if (edit !== draft) return false;
     config.value = customConfig = yaml;
     draft = undefined;
     message.textContent = "";
     return true;
   } catch (error) {
+    edit.pending = undefined;
     if (edit === draft) message.textContent = error.message;
     return false;
   }

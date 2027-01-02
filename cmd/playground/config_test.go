@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -34,6 +35,33 @@ func TestEditConfigCatalogProfiles(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestVisualConfigUsesGeneratorTypes(t *testing.T) {
+	const input = `version: "2"
+sql:
+  - engine: ydb
+    schema: schema.sql
+    queries: query.sql
+    gen:
+      go:
+        out: 2027-01-02
+        package: data
+        emit_interface: yes
+        rename: {1: First}
+        overrides:
+          - {db_type: Utf8, go_type: string, nullable: on}
+`
+	recorder := post(t, handler(""), "/api/config", configEdit{Config: input})
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	var targets []target
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &targets))
+	require.Len(t, targets, 1)
+	values := targets[0].Values
+	require.Equal(t, "2027-01-02", values["out"])
+	require.Equal(t, true, values["emit_interface"])
+	require.Equal(t, map[string]any{"1": "First"}, values["rename"])
+	require.Equal(t, true, values["overrides"].([]any)[0].(map[string]any)["nullable"])
 }
 
 func TestEditConfigPreservesYAMLAndAppliesChanges(t *testing.T) {
@@ -97,12 +125,15 @@ sql:
     gen:
       go: {out: db}
 `
+	linked := strings.Replace(valid, "{out: db}", "{out: db, rename: {id: &id MyID}, overrides: [{db_type: Int32, go_type: *id}]}", 1)
 	server := handler("")
 	for _, tc := range []struct {
 		edit configEdit
 		want string
 	}{
 		{configEdit{Config: "version: ["}, "yaml:"},
+		{configEdit{Config: linked}, "use YAML mode"},
+		{configEdit{Config: linked, Changes: map[string]map[string]any{"go": {"rename": map[string]string{"id": "OtherName"}}}}, "use YAML mode"},
 		{configEdit{Config: valid, Changes: map[string]map[string]any{"go": {"runtime": "ydb"}}}, "gen.go.runtime"},
 		{configEdit{Config: valid, Changes: map[string]map[string]any{"python": {"out": "py"}}}, "no generator configured for python"},
 	} {

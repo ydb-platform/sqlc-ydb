@@ -93,6 +93,15 @@ func TestMCPPlainYQL(t *testing.T) {
 	require.Equal(t, "-- name: RunQuery :exec\n"+query, out.Query)
 }
 
+func TestMCPMixedScript(t *testing.T) {
+	session := connectPlayground(t, playgroundSchema)
+	const query = "DECLARE $id AS Int64; DELETE FROM authors WHERE id = $id; SELECT name FROM authors;"
+	out := callTool(t, session, fromYQL, yqlInput{Language: "go", Query: query})
+	require.Equal(t, "-- name: RunQuery :many\n"+query, out.Query)
+	full := callTool(t, session, fromFiles, input{Schema: playgroundSchema, Query: out.Query, Config: out.Config})
+	require.Equal(t, full.Files, out.Files)
+}
+
 func TestMCPRejectsInvalidInputs(t *testing.T) {
 	session := connectPlayground(t, playgroundSchema)
 	yaml, err := preset("go", "ydb")

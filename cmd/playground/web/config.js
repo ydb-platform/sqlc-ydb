@@ -67,7 +67,7 @@ function collection(option, value, update) {
       row.read = () => [key.value, name.value];
     } else {
       const kind = control("Match by", "", item.column ? "column" : "db_type", ["db_type", "column"]);
-      const match = control("YQL type or column", "text", item.column ?? item.db_type);
+      const match = control("YQL type or column", "text", item.column || item.db_type);
       const nullable = control("nullable", "checkbox", item.nullable);
       const label = element("label", "nullable");
       label.prepend(nullable);
