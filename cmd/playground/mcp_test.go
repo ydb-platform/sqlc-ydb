@@ -53,6 +53,9 @@ func TestMCPGenerate(t *testing.T) {
 	var names []string
 	for _, tool := range listed.Tools {
 		names = append(names, tool.Name)
+		if tool.Name == fromYQL {
+			require.Contains(t, tool.Description, "c (odbc, default odbc)")
+		}
 		require.True(t, tool.Annotations.ReadOnlyHint)
 		require.NotNil(t, tool.OutputSchema)
 	}
@@ -70,10 +73,8 @@ func TestMCPGenerate(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, yaml, quick.Config)
 				in := input{Schema: playgroundSchema, Query: quick.Query, Config: quick.Config}
-				want, err := in.generate()
-				require.NoError(t, err)
-				require.Equal(t, want, quick.Files)
-				require.Equal(t, want, callTool(t, session, fromFiles, in).Files)
+				require.ElementsMatch(t, generateCLI(t, in), quick.Files)
+				require.Equal(t, quick.Files, callTool(t, session, fromFiles, in).Files)
 			})
 		}
 	}
@@ -86,6 +87,9 @@ func TestMCPPlainYQL(t *testing.T) {
 	out := callTool(t, session, fromYQL, yqlInput{Language: "go", Query: "SELECT 1 AS value;"})
 	require.Equal(t, "-- name: RunQuery :many\nSELECT 1 AS value;", out.Query)
 	require.Contains(t, out.Config, "sql_package: database/sql")
+	out = callTool(t, session, fromYQL, yqlInput{Language: "c", Query: "SELECT 1 AS value;"})
+	require.Contains(t, out.Config, "runtime: odbc")
+	require.Equal(t, "db/queries.h", out.Files[0].Name)
 	const query = "DELETE FROM authors WHERE id = $id;"
 	in := yqlInput{Language: "python", Query: query}
 	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: fromYQL, Arguments: in})

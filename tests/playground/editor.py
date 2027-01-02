@@ -60,10 +60,34 @@ def check_invalid_draft(page):
     expect(out).to_have_value("db")
 
 
+def check_c_preset(page):
+    page.goto(sys.argv[1])
+    expect(page.locator("#status")).to_contain_text("Generated")
+    page.locator("#language").select_option("c")
+    expect(page.locator("#language option:checked")).to_have_text("C")
+    expect(page.locator("#runtime option:checked")).to_have_text("unixODBC")
+    expect(page.locator("#files")).to_have_text("db/queries.h")
+    expect(page.locator("#code")).to_contain_text("sqlc_GetAuthor(")
+
+    page.locator("[data-id=config]").click()
+    expect(page.locator("#settings legend")).to_have_text("C")
+    expect(page.locator("[name=runtime]")).to_have_value("odbc")
+    out = page.locator("[name=out]")
+    out.fill("include")
+    expect(page.locator("#files")).to_have_text("include/queries.h")
+    page.locator("#yaml").click()
+    config = page.locator("#config")
+    config.fill(config.input_value().replace("out: include", "out: headers"))
+    expect(page.locator("#files")).to_have_text("headers/queries.h")
+    page.locator("#visual").click()
+    expect(out).to_have_value("headers")
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel="chrome")
     page = browser.new_page()
     check_navigation(page, edit_again=False)
     check_navigation(page, edit_again=True)
     check_invalid_draft(page)
+    check_c_preset(page)
     browser.close()

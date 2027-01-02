@@ -50,6 +50,7 @@ func TestGenerateEveryProfileMatchesCLI(t *testing.T) {
 		got = append(got, p.Language+"/"+p.Runtime)
 	}
 	require.ElementsMatch(t, want, got)
+	require.Contains(t, got, "c/odbc")
 
 	for _, profile := range profiles {
 		t.Run(profile.Language+"/"+profile.Runtime, func(t *testing.T) {
@@ -59,28 +60,33 @@ func TestGenerateEveryProfileMatchesCLI(t *testing.T) {
 			var got []file
 			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &got))
 			require.NotEmpty(t, got)
-			dir := t.TempDir()
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "schema.sql"), []byte(playgroundSchema), 0600))
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "query.sql"), []byte(playgroundQuery), 0600))
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "sqlc.yaml"), []byte(profile.Config), 0600))
-			var stdout, stderr bytes.Buffer
-			require.Zero(t, cli.Run([]string{"generate", "-f", filepath.Join(dir, "sqlc.yaml")}, &stdout, &stderr), stderr.String())
-			var expected []file
-			err := filepath.WalkDir(filepath.Join(dir, "db"), func(path string, entry os.DirEntry, err error) error {
-				require.NoError(t, err)
-				if !entry.IsDir() {
-					name, err := filepath.Rel(dir, path)
-					require.NoError(t, err)
-					data, err := os.ReadFile(path)
-					require.NoError(t, err)
-					expected = append(expected, file{filepath.ToSlash(name), string(data)})
-				}
-				return nil
-			})
-			require.NoError(t, err)
-			require.ElementsMatch(t, expected, got)
+			require.ElementsMatch(t, generateCLI(t, in), got)
 		})
 	}
+}
+
+func generateCLI(t *testing.T, in input) []file {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "schema.sql"), []byte(in.Schema), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "query.sql"), []byte(in.Query), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "sqlc.yaml"), []byte(in.Config), 0600))
+	var stdout, stderr bytes.Buffer
+	require.Zero(t, cli.Run([]string{"generate", "-f", filepath.Join(dir, "sqlc.yaml")}, &stdout, &stderr), stderr.String())
+	var expected []file
+	err := filepath.WalkDir(filepath.Join(dir, "db"), func(path string, entry os.DirEntry, err error) error {
+		require.NoError(t, err)
+		if !entry.IsDir() {
+			name, err := filepath.Rel(dir, path)
+			require.NoError(t, err)
+			data, err := os.ReadFile(path)
+			require.NoError(t, err)
+			expected = append(expected, file{filepath.ToSlash(name), string(data)})
+		}
+		return nil
+	})
+	require.NoError(t, err)
+	return expected
 }
 
 func TestGenerateMultipleTargets(t *testing.T) {

@@ -6,11 +6,12 @@ const code = byId("code"), highlight = byId("highlight"), status = byId("status"
 const labels = {
   go: "Go", python: "Python", cpp: "C++", csharp: "C#", java: "Java", kotlin: "Kotlin",
   typescript: "TypeScript", rust: "Rust", php: "PHP", haskell: "Haskell", ruby: "Ruby", r: "R",
-  erlang: "Erlang", elixir: "Elixir", lua: "Lua",
+  erlang: "Erlang", elixir: "Elixir", lua: "Lua", c: "C",
   ydb: "YDB SDK", dbapi: "DB-API", sqlalchemy: "SQLAlchemy", adonet: "ADO.NET",
   dapper: "Dapper", jdbc: "JDBC", jooq: "jOOQ", exposed: "Exposed",
   "haskell/odbc": "HDBC-odbc", "ruby/odbc": "ruby-odbc", "r/odbc": "DBI and odbc",
   "erlang/odbc": "erlang_otp_odbc", "elixir/odbc": "erlang_otp_odbc", "lua/odbc": "Lua-ODBC",
+  "c/odbc": "unixODBC",
 };
 const settings = byId("settings"), modes = byId("modes"), message = byId("config-message");
 let editor = byId("query");
