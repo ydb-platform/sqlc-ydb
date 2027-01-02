@@ -31,6 +31,9 @@ func TestLiveYDBODBC(t *testing.T) {
 		{"Haskell", "SQLC_YDB_HASKELL_RUNGHC", []string{"-Wall", "-Werror", "-i" + filepath.Join(dir, "haskell"), "tests/examples/haskell/Main.hs"}},
 		{"Ruby", "SQLC_YDB_RUBY", []string{"tests/examples/ruby/main.rb", filepath.Join(dir, "ruby", "queries.rb")}},
 		{"R", "SQLC_YDB_RSCRIPT", []string{"--vanilla", "tests/examples/r/main.R", filepath.Join(dir, "r", "queries.R")}},
+		{"Erlang", "SQLC_YDB_ESCRIPT", []string{"tests/examples/erlang/main.escript", filepath.Join(dir, "erlang", "queries.erl")}},
+		{"Elixir", "SQLC_YDB_ELIXIR", []string{"tests/examples/elixir/main.exs", filepath.Join(dir, "elixir", "queries.ex")}},
+		{"Lua", "SQLC_YDB_LUA", []string{"tests/examples/lua/main.lua", filepath.Join(dir, "lua", "queries.lua")}},
 	} {
 		t.Run(tc.language, func(t *testing.T) {
 			runtime := os.Getenv(tc.env)

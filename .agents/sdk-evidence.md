@@ -4,6 +4,12 @@ This maintainer reference records API snapshots and non-obvious SDK behavior use
 
 Language-level generated API, value mappings and ownership contracts remain in the public guides under `docs/`. C++ build details are in [C++ development](cpp-development.md), and additional C# source evidence is in [C# SDK evidence](csharp-sdk-evidence.md).
 
+## Erlang, Elixir and Lua via ODBC (2027-01-02)
+
+On Ubuntu 24.04 amd64 with YDB ODBC 3.31.0 and local-ydb 26.3.1.8, the [bundled OTP 25 ODBC port](https://github.com/erlang/otp/blob/OTP-25.3.2.8/lib/odbc/c_src/odbcserver.c#L2464-L2474) returned empty lists for non-empty Utf8 and String results. It binds a one-byte buffer for zero-width metadata. [erlang_otp_odbc 2.18.0](https://hex.pm/packages/erlang_otp_odbc/2.18.0) uses chunked SQLGetData in `c_src/odbcserver.c` and supports `sql_longvarbinary` in `src/odbc.erl`. The clients check the loaded application version before calling it. With binary strings enabled, BIGINT results are decimal binaries. There is no BIGINT input bind. The [Erlang](../tests/examples/erlang/main.escript) and [Elixir](../tests/examples/elixir/main.exs) tests verify decimal Int64 bytes and length-delimited Utf8 and String bindings through the generated YQL casts, including embedded NUL, empty binaries and NULL.
+
+[Lua-ODBC 0.3.1](https://github.com/moteus/lua-odbc/blob/4dae3e5c6accf956ee21373ea3e6e4fe4d47edac/src/lstmt.c#L294-L323) calls SQLNumResultCols during prepare. YDB rejects this before parameters have known types. The [Lua test](../tests/examples/lua/main.lua) binds typed value buffers on a fresh statement, keeps them alive through execution and uses [SQLExecDirect](https://github.com/moteus/lua-odbc/blob/4dae3e5c6accf956ee21373ea3e6e4fe4d47edac/src/lstmt.c#L987-L1023). Lua 5.3's signed 64-bit integers preserve both Int64 boundaries.
+
 ## Ruby and R via ODBC (2027-01-02)
 
 [YDB ODBC 3.31.0](https://github.com/ydb-platform/ydb-cpp-sdk/blob/v3.31.0/odbc/src/statement.cpp#L924-L987) can return HYC00 for parameter expressions. Both generators set parameter metadata from the analyzed types. The [ODBC binary conversion](https://github.com/ydb-platform/ydb-cpp-sdk/blob/v3.31.0/odbc/src/utils/convert.cpp#L1303-L1315) uses hex for character buffers. Binding hex as SQL_VARBINARY preserves empty, NULL and non-UTF-8 values in both clients.

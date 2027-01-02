@@ -111,6 +111,27 @@ Use `sqlc-ydb init --help` to list languages and their runtimes. For the options
 | `out` | string | Required | Output directory, relative to sqlc.yaml. |
 | `runtime` | enum | `odbc` | SDK or framework used by the generated helpers. Values: `odbc`. |
 
+### gen.erlang
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `out` | string | Required | Output directory, relative to sqlc.yaml. |
+| `runtime` | enum | `odbc` | SDK or framework used by the generated helpers. Values: `odbc`. |
+
+### gen.elixir
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `out` | string | Required | Output directory, relative to sqlc.yaml. |
+| `runtime` | enum | `odbc` | SDK or framework used by the generated helpers. Values: `odbc`. |
+
+### gen.lua
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `out` | string | Required | Output directory, relative to sqlc.yaml. |
+| `runtime` | enum | `odbc` | SDK or framework used by the generated helpers. Values: `odbc`. |
+
 <!-- END GENERATED GENERATOR OPTIONS -->
 
 ## Runtime contracts
@@ -140,6 +161,9 @@ Use `sqlc-ydb init --help` to list languages and their runtimes. For the options
 | [Haskell](haskell.md) | `gen.haskell.runtime: odbc` | typed functions and row records on a borrowed HDBC connection |
 | [Ruby](ruby.md) | `gen.ruby.runtime: odbc` | `Queries` methods and named Struct rows on a borrowed ruby-odbc connection |
 | [R](r.md) | `gen.r.runtime: odbc` | functions returning data frames on a borrowed DBI connection |
+| [Erlang](beam.md#erlang) | `gen.erlang.runtime: odbc` | `queries.erl` with typespecs and map rows on an erlang_otp_odbc connection |
+| [Elixir](beam.md#elixir) | `gen.elixir.runtime: odbc` | `queries.ex` with typespecs and map rows on an erlang_otp_odbc connection |
+| [Lua](lua.md) | `gen.lua.runtime: odbc` | `queries.lua` with typed positional bindings and table rows on a Lua-ODBC connection |
 | Kotlin Query SDK | `gen.kotlin.runtime: ydb` | data classes and `Queries(SessionRetryContext)` or `Queries(QueryTransaction)` |
 | Kotlin JDBC | `gen.kotlin.runtime: jdbc` | typed query methods on a borrowed `Connection` |
 | Kotlin Exposed | `gen.kotlin.runtime: exposed` | typed SQL methods on a borrowed `JdbcTransaction` |

@@ -174,14 +174,17 @@ YDB_CONNECTION_STRING=grpc://localhost:2136/local composer --working-dir=tests/e
 
 The [TypeScript](../docs/typescript.md), [Rust](../docs/rust.md) and [PHP](../docs/php.md) pages define their value representations, dependencies and runtime ownership.
 
-On a disposable Ubuntu 24.04 amd64 host, run the ODBC checks from the repository root against an isolated local YDB instance. The [installer](../.github/scripts/install-odbc) installs the system runtimes and verifies the YDB ODBC 3.31.0 package, [HDBC-odbc build](../docs/haskell.md#dependencies), [Ruby gem](../docs/ruby.md) and [R package](../docs/r.md). Use the system executables below and a UTF-8 locale. `TestLiveYDBODBC` generates all clients in a temporary directory, then runs the enabled harnesses sequentially. Omit a runtime variable to skip that language.
+On a disposable Ubuntu 24.04 amd64 host with Erlang/OTP 28.2 and Elixir 1.19.4 on PATH, run the ODBC checks from the repository root against an isolated local YDB instance. The [installer](../.github/scripts/install-odbc) installs the system runtimes and verifies the YDB ODBC 3.31.0 package, [HDBC-odbc build](../docs/haskell.md#dependencies), [Ruby gem](../docs/ruby.md), [R package](../docs/r.md), [erlang_otp_odbc](../docs/beam.md#dependencies) and [Lua-ODBC](../docs/lua.md#dependencies). Use the system executables below and a UTF-8 locale. `TestLiveYDBODBC` generates all clients in a temporary directory, then runs the enabled harnesses sequentially. Omit a runtime variable to skip that language.
 
 ```sh
-bash .github/scripts/install-odbc
+beam_dir=$(mktemp -d)/odbc
+bash .github/scripts/install-odbc "$beam_dir"
+export ERL_AFLAGS="-pa $beam_dir/ebin"
+export SQLC_YDB_ESCRIPT=escript SQLC_YDB_ELIXIR=elixir SQLC_YDB_LUA=/usr/bin/lua5.3
 export SQLC_YDB_HASKELL_RUNGHC=/usr/bin/runghc
 export SQLC_YDB_RUBY=/usr/bin/ruby
 export SQLC_YDB_RSCRIPT=/usr/bin/Rscript
-go test -p 1 -count=1 ./internal/codegen/{haskell,ruby,r}
+go test -p 1 -count=1 ./internal/codegen/{haskell,ruby,r,beam,lua}
 ODBC_CONNECTION_STRING='Driver=YDB;Endpoint=grpc://localhost:2136;Database=/local;AuthMode=Anonymous' \
   go test -p 1 -count=1 -timeout=180s ./internal/endtoend -run '^TestLiveYDBODBC$' -v
 ```

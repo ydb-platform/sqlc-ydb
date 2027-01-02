@@ -22,3 +22,12 @@ sql:
       r:
         out: r
         runtime: odbc
+      erlang:
+        out: erlang
+        runtime: odbc
+      elixir:
+        out: elixir
+        runtime: odbc
+      lua:
+        out: lua
+        runtime: odbc

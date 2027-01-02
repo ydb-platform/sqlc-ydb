@@ -79,6 +79,9 @@ func Generators() []Generator {
 			Option{Name: "module", Type: "string", Default: defaultHaskellModule, Description: "Single capitalized Haskell module name for the generated types and helpers. Main and Prelude are reserved."}),
 		generator("ruby", "runtime", "odbc", []string{"odbc"}, false, out),
 		generator("r", "runtime", "odbc", []string{"odbc"}, false, out),
+		generator("erlang", "runtime", "odbc", []string{"odbc"}, false, out),
+		generator("elixir", "runtime", "odbc", []string{"odbc"}, false, out),
+		generator("lua", "runtime", "odbc", []string{"odbc"}, false, out),
 	}
 }
 
