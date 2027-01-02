@@ -16,3 +16,9 @@ sql:
       haskell:
         out: haskell
         runtime: odbc
+      ruby:
+        out: ruby
+        runtime: odbc
+      r:
+        out: r
+        runtime: odbc

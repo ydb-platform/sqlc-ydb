@@ -299,7 +299,7 @@ func TestRejectInvalidFunctionSignatureConfiguration(t *testing.T) {
 
 func TestAdditionalBuiltinTargets(t *testing.T) {
 	base := "version: '2'\nsql:\n- engine: ydb\n  schema: s.sql\n  queries: q.sql\n  gen:\n"
-	c, err := Parse([]byte(base + "    cpp:\n      out: cpp\n    csharp:\n      out: cs\n    java:\n      out: java\n    typescript:\n      out: js\n    rust:\n      out: rust\n    php:\n      out: php\n    haskell:\n      out: hs\n"))
+	c, err := Parse([]byte(base + "    cpp:\n      out: cpp\n    csharp:\n      out: cs\n    java:\n      out: java\n    typescript:\n      out: js\n    rust:\n      out: rust\n    php:\n      out: php\n    haskell:\n      out: hs\n    ruby:\n      out: ruby\n    r:\n      out: r\n"))
 	require.NoError(t, err)
 	g := c.SQL[0].Gen
 	require.Equal(t, "db", g.CPP.Namespace)
@@ -314,11 +314,13 @@ func TestAdditionalBuiltinTargets(t *testing.T) {
 	require.Equal(t, "Db", g.PHP.Namespace)
 	require.Equal(t, "Queries", g.Haskell.Module)
 	require.Equal(t, "odbc", g.Haskell.Runtime)
+	require.Equal(t, "odbc", g.Ruby.Runtime)
+	require.Equal(t, "odbc", g.R.Runtime)
 	for _, runtime := range []string{"adonet", "dapper"} {
 		_, err = Parse([]byte(base + "    csharp:\n      out: cs\n      runtime: " + runtime + "\n"))
 		require.NoError(t, err, "C# %s", runtime)
 	}
-	for _, target := range []string{"typescript", "rust", "php", "haskell"} {
+	for _, target := range []string{"typescript", "rust", "php", "haskell", "ruby", "r"} {
 		for _, options := range []string{"{}", "{out: output, runtime: imaginary}"} {
 			_, err = Parse([]byte(base + "    " + target + ": " + options + "\n"))
 			assert.Error(t, err, "accepted invalid %s options: %s", target, options)

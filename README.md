@@ -13,7 +13,7 @@
 
 Inspired by [sqlc](https://github.com/sqlc-dev/sqlc), sqlc-ydb brings its SQL-first, typed query workflow to YDB as an independent implementation. Read [the project history](docs/history.md) for the upstream YDB proposals, engine-plugin discussions, and the decision to build a standalone tool.
 
-Generate typed query code from YQL for YDB in Go, Python, C++, C#, Java, Kotlin, TypeScript, Rust, PHP and Haskell. One executable contains the parser, semantic analyzer and generators. Generation works offline and does not require a running YDB, Python, or any separately installed codegen plugin.
+Generate typed query code from YQL for YDB in Go, Python, C++, C#, Java, Kotlin, TypeScript, Rust, PHP, Haskell, Ruby and R. One executable contains the parser, semantic analyzer and generators. Generation works offline and does not require a running YDB, Python, or any separately installed codegen plugin.
 
 Supported YQL and configuration options are listed in the [compatibility contract](docs/compatibility.md). See the [changelog](CHANGELOG.md) and [GitHub Releases](https://github.com/ydb-platform/sqlc-ydb/releases) for release status. Installation and artifact verification are described in [installation](docs/installation.md).
 
@@ -59,8 +59,10 @@ See the [first-release summary](CHANGELOG.md) for the comparison and known limit
 | Rust | YDB Query SDK | [Test](tests/examples/rust/tests/live_smoke.rs#L77) | [Test](tests/examples/rust/tests/live_smoke.rs#L94) |
 | PHP | YDB SDK | [Test](tests/examples/php/live.php#L63) | [Test](tests/examples/php/live.php#L86) |
 | Haskell | [HDBC-odbc](docs/haskell.md) | [Test](tests/examples/haskell/Main.hs#L31) | [Test](tests/examples/haskell/Main.hs#L59) |
+| Ruby | [ruby-odbc](docs/ruby.md) | [Test](tests/examples/ruby/main.rb#L7) | [Test](tests/examples/ruby/main.rb#L44) |
+| R | [DBI and odbc](docs/r.md) | [Test](tests/examples/r/main.R#L8) | [Test](tests/examples/r/main.R#L44) |
 
-Links open integration tests using generated helpers. A single-query example shows an individual helper call; a transaction example shares one transaction across several calls. The caller owns transaction boundaries and retries. These suites run in [CI](.github/workflows/ci.yml) against disposable YDB; locally, live tests require `YDB_CONNECTION_STRING` or `ODBC_CONNECTION_STRING` for Haskell.
+Links open integration tests using generated helpers. A single-query example shows an individual helper call; a transaction example shares one transaction across several calls. The caller owns transaction boundaries and retries. These suites run in [CI](.github/workflows/ci.yml) against disposable YDB; locally, live tests require `YDB_CONNECTION_STRING` or `ODBC_CONNECTION_STRING` for the ODBC targets.
 
 [PHP transaction support](docs/php.md#caller-owned-transactions) binds generated calls to an explicit session and transaction ID.
 
@@ -77,7 +79,7 @@ go build -o bin/sqlc-ydb ./cmd/sqlc-ydb
 ./bin/sqlc-ydb diff -f examples/authors/sqlc.yaml
 ```
 
-The authors example shares one [schema](examples/authors/schema.sql), [query file](examples/authors/queries.sql) and [configuration](examples/authors/sqlc.yaml) across all targets except Haskell. The [ODBC example](examples/odbc) uses signed `Int64` author IDs for Haskell.
+The authors example shares one [schema](examples/authors/schema.sql), [query file](examples/authors/queries.sql) and [configuration](examples/authors/sqlc.yaml) across all targets except the ODBC targets. The [ODBC example](examples/odbc) uses signed `Int64` author IDs for Haskell, Ruby and R.
 
 [All upstream example families](examples/README.md) are also adapted for YDB: authors, batch, booktest, jets and ondeck. Run `make generate` to regenerate them and `make check-examples` to verify analysis, generated outputs, Go builds and Python syntax.
 

@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
+	"github.com/ydb-platform/sqlc-ydb/internal/codegen/odbc"
 	"github.com/ydb-platform/sqlc-ydb/internal/model"
 )
 
@@ -92,39 +92,14 @@ func camel(s string) string {
 }
 
 func validate(q model.AnalyzedQuery, name string, names map[string]bool) error {
-	switch q.Command {
-	case model.One, model.Many:
-		if len(q.ResultSets) != 1 || len(q.ResultSets[0].Columns) == 0 {
-			return fmt.Errorf("%s requires one non-empty result set", q.Command)
-		}
-		if len(q.ResultSets[0].Embeds) != 0 {
-			return fmt.Errorf("sqlc.embed is unsupported by HDBC, project the columns explicitly")
-		}
-	case model.Exec:
-	default:
-		return fmt.Errorf("unsupported Haskell command %q, use :one, :many or :exec", q.Command)
-	}
-	if q.MultipleStatements {
-		return fmt.Errorf("HDBC requires a single data statement per query")
-	}
-	if len(q.DeclaredParameters) != 0 {
-		return fmt.Errorf("HDBC positional bindings do not support DECLARE, use inferred types or analyzer.parameters")
-	}
-	if !utf8.ValidString(q.SQL) {
-		return fmt.Errorf("SQL is not valid UTF-8")
+	if err := odbc.Validate(q); err != nil {
+		return err
 	}
 	if err := register(names, name); err != nil {
 		return err
 	}
 	params := map[string]bool{}
-	for i, p := range q.Parameters {
-		if q.Syntax == nil || q.Syntax.BindNames[p.Name] == "" {
-			return fmt.Errorf("missing binding for $%s", p.Name)
-		}
-		marker := fmt.Sprintf("p%d", i+1)
-		if _, exists := q.Syntax.BindNames[marker]; exists {
-			return fmt.Errorf("binding $%s conflicts with ODBC marker $%s, rename the binding", marker, marker)
-		}
+	for _, p := range q.Parameters {
 		if err := validateField(params, "p", p.Name, p.Type); err != nil {
 			return fmt.Errorf("parameter $%s: %w", p.Name, err)
 		}
@@ -178,13 +153,9 @@ func hsType(t model.Type) string {
 	return name
 }
 
-// HDBC supplies some scalars as character data when SQLDescribeParam has no metadata.
-// YQL casts fix the type independently of the bound value, including NULL.
 func statement(q model.AnalyzedQuery) (string, []string) {
-	var rendered strings.Builder
 	var args []string
 	for _, p := range q.Parameters {
-		fmt.Fprintf(&rendered, "$%s = ", q.Syntax.BindNames[p.Name])
 		kind := p.Type.UnwrapOptional().Kind
 		bind := "Database.HDBC.Sql" + kind
 		switch kind {
@@ -196,16 +167,11 @@ func statement(q model.AnalyzedQuery) (string, []string) {
 			bind = "sqlcBindDouble"
 		}
 		if p.Type.IsOptional() {
-			fmt.Fprintf(&rendered, "CAST(? AS %s?)", kind)
 			bind = "maybe Database.HDBC.SqlNull " + bind
-		} else {
-			fmt.Fprintf(&rendered, "Unwrap(CAST(? AS %s))", kind)
 		}
 		args = append(args, bind+" _p"+upperFirst(camel(p.Name)))
-		rendered.WriteString(";\n")
 	}
-	rendered.WriteString(model.WithoutQueryAnnotation(q.SQL))
-	return rendered.String(), args
+	return odbc.SQL(q), args
 }
 
 func literal(sql string) string {

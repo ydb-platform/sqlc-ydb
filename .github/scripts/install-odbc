@@ -3,27 +3,32 @@ set -euo pipefail
 
 . /etc/os-release
 if [[ "$ID" != ubuntu || "$VERSION_ID" != 24.04 || "$(dpkg --print-architecture)" != amd64 ]]; then
-  echo 'Haskell YDB ODBC checks require Ubuntu 24.04 amd64' >&2
+  echo 'YDB ODBC checks require Ubuntu 24.04 amd64' >&2
   exit 1
 fi
 
 download_dir=$(mktemp -d)
 trap 'rm -rf "$download_dir"' EXIT
 
+download() {
+  curl --fail --location --connect-timeout 15 --max-time 120 --retry 3 "$1" -o "$download_dir/$2"
+}
+
 ydb_odbc_package=ydb-odbc_3.31.0_amd64.deb
+ruby_odbc_gem=ruby-odbc-0.999993.gem
 # hdbc/hdbc-odbc#54 fixes one-byte text results with zero-width VARCHAR metadata.
 hdbc_odbc_commit=5b3c81455dd30ad6e79875e8ac3dd4f5c599977d
-curl --fail --location --connect-timeout 15 --max-time 120 --retry 3 \
-  "https://github.com/ydb-platform/ydb-cpp-sdk/releases/download/v3.31.0/$ydb_odbc_package" \
-  -o "$download_dir/$ydb_odbc_package"
-curl --fail --location --connect-timeout 15 --max-time 120 --retry 3 \
-  "https://codeload.github.com/hdbc/hdbc-odbc/tar.gz/$hdbc_odbc_commit" \
-  -o "$download_dir/hdbc-odbc.tar.gz"
+download "https://github.com/ydb-platform/ydb-cpp-sdk/releases/download/v3.31.0/$ydb_odbc_package" "$ydb_odbc_package"
+download "https://codeload.github.com/hdbc/hdbc-odbc/tar.gz/$hdbc_odbc_commit" hdbc-odbc.tar.gz
+download "https://rubygems.org/gems/$ruby_odbc_gem" "$ruby_odbc_gem"
+download "https://codeload.github.com/cran/odbc/tar.gz/refs/tags/1.7.2" r-odbc.tar.gz
 (
   cd "$download_dir"
   sha256sum --check --strict <<EOF
 0fd3962260b0131aa792e0cf590720308174d9bdddebedaed716f46a4cc1af3c  $ydb_odbc_package
 425168bd6db6050efcb2ce6c0e7b30bbe5c153efca8033d2de08020a8a71c071  hdbc-odbc.tar.gz
+ebf2997bd1ac6e06c30248c0f055c2ec4e93b6885bf8610968363215525b649c  $ruby_odbc_gem
+bd3cc894527348dbfb01f278339e93f88708c8636acbb56e2140c94490e201d9  r-odbc.tar.gz
 EOF
 )
 
@@ -32,7 +37,14 @@ chmod a+x "$download_dir"
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   ghc libghc-concurrent-extra-dev libghc-hdbc-dev unixodbc-dev \
+  build-essential pkg-config ruby ruby-dev r-base-core r-cran-dbi r-cran-bit64 \
+  r-cran-blob r-cran-cli r-cran-hms r-cran-lifecycle r-cran-rcpp r-cran-rlang r-cran-vctrs \
   "$download_dir/$ydb_odbc_package"
+
+sudo /usr/bin/gem install --local --no-document "$download_dir/$ruby_odbc_gem"
+mkdir "$download_dir/r-odbc"
+tar -xzf "$download_dir/r-odbc.tar.gz" -C "$download_dir/r-odbc" --strip-components=1
+sudo env MAKEFLAGS=-j2 /usr/bin/R CMD INSTALL "$download_dir/r-odbc"
 
 mkdir "$download_dir/hdbc-odbc"
 tar -xzf "$download_dir/hdbc-odbc.tar.gz" -C "$download_dir/hdbc-odbc" --strip-components=1
