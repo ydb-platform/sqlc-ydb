@@ -192,6 +192,7 @@ const (
 // DSL renderers consume these contexts without reparsing SQL or constructing an AST.
 type QuerySyntax struct {
 	Root            antlr.ParserRuleContext
+	BindNames       map[string]string // name to source identifier, including local and lambda bindings in parameterized queries
 	Columns         map[int]ColumnBinding
 	Relations       []TableBinding
 	Selects         map[int]SelectBinding // SELECT core token index to its independent resolved scope

@@ -18,6 +18,7 @@ const (
 	defaultJavaPackage     = "db"
 	defaultKotlinPackage   = "db"
 	defaultPHPNamespace    = "Db"
+	defaultHaskellModule   = "Queries"
 	defaultSyncQuerier     = true
 )
 
@@ -74,6 +75,8 @@ func Generators() []Generator {
 		generator("rust", "runtime", "ydb", []string{"ydb"}, false, out),
 		generator("php", "runtime", "ydb", []string{"ydb"}, false, out,
 			Option{Name: "namespace", Type: "string", Default: defaultPHPNamespace, Description: "Namespace containing the generated PHP types and helpers."}),
+		generator("haskell", "runtime", "odbc", []string{"odbc"}, false, out,
+			Option{Name: "module", Type: "string", Default: defaultHaskellModule, Description: "Single capitalized Haskell module name for the generated types and helpers. Main and Prelude are reserved."}),
 	}
 }
 

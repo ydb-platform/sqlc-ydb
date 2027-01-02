@@ -179,6 +179,12 @@ type PHP struct {
 	Runtime   string `yaml:"runtime"`
 }
 
+type Haskell struct {
+	Module  string `yaml:"module"`
+	Out     string `yaml:"out"`
+	Runtime string `yaml:"runtime"`
+}
+
 type Gen struct {
 	Go         *Go         `yaml:"go"`
 	Python     *Python     `yaml:"python"`
@@ -189,6 +195,7 @@ type Gen struct {
 	TypeScript *TypeScript `yaml:"typescript"`
 	Rust       *Rust       `yaml:"rust"`
 	PHP        *PHP        `yaml:"php"`
+	Haskell    *Haskell    `yaml:"haskell"`
 }
 
 type FunctionArgument struct {
@@ -490,6 +497,19 @@ func Parse(data []byte) (*Config, error) {
 				g.Namespace = defaultPHPNamespace
 			}
 			resolved, err := resolveRuntime("php", g.Runtime)
+			if err != nil {
+				return nil, fmt.Errorf("sql[%d]: %w", i, err)
+			}
+			g.Runtime = resolved
+		}
+		if g := s.Gen.Haskell; g != nil {
+			if g.Out == "" {
+				return nil, fmt.Errorf("sql[%d].gen.haskell.out is required", i)
+			}
+			if g.Module == "" {
+				g.Module = defaultHaskellModule
+			}
+			resolved, err := resolveRuntime("haskell", g.Runtime)
 			if err != nil {
 				return nil, fmt.Errorf("sql[%d]: %w", i, err)
 			}

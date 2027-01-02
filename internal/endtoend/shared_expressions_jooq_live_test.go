@@ -106,7 +106,7 @@ public class Main {
                 var physical = queries.physical();
                 if (!physical.equals(List.of(new PhysicalRow("x",3), new PhysicalRow("x",3), new PhysicalRow("y",3)))) throw new AssertionError(physical);
                 var collision = queries.collision();
-                if (!collision.equals(List.of(new CollisionRow(2,1), new CollisionRow(2,1), new CollisionRow(2,1)))) throw new AssertionError(collision);
+                if (!collision.equals(List.of(new CollisionRow(1,2), new CollisionRow(1,2), new CollisionRow(1,2)))) throw new AssertionError(collision);
                 var wildcard = queries.wildcardCollision().orElseThrow();
                 if (!wildcard.equals(new WildcardCollisionRow("after", ULong.MAX, 1, 2))) throw new AssertionError(wildcard);
             } finally {

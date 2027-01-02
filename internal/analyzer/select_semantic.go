@@ -440,21 +440,13 @@ func validateLimitOffset(block queryBlock, partial parser.ISelect_kind_partialCo
 			diagnostics = append(diagnostics, diagnosticAt(block.file, block.line-1, expr, fmt.Sprintf("cannot resolve %s expression: %v", clause, err)))
 			continue
 		}
-		// YQL permits a nonnegative Int64 literal here, but not an Int64
-		// parameter or computed value. Preserve that distinction without casts.
 		if typ.Kind == "Int64" {
-			literalExpr := expr
-			for inner := parenthesizedExpression(literalExpr); inner != nil; inner = parenthesizedExpression(literalExpr) {
-				literalExpr = inner
-			}
-			if _, literal, err := literalType(literalExpr); literal && err == nil {
-				continue
-			}
+			continue
 		}
 		switch typ.UnwrapOptional().Kind {
 		case "Int8", "Int16", "Int32", "Uint8", "Uint16", "Uint32", "Uint64", "Null":
 		default:
-			diagnostics = append(diagnostics, diagnosticAt(block.file, block.line-1, expr, fmt.Sprintf("%s expression has unsupported type %s; use Int8, Int16, Int32, Uint8, Uint16, Uint32, or Uint64, optionally nullable", clause, typ.String())))
+			diagnostics = append(diagnostics, diagnosticAt(block.file, block.line-1, expr, fmt.Sprintf("%s expression has unsupported type %s; use a signed or unsigned integer (Int64 must be non-nullable)", clause, typ.String())))
 		}
 	}
 	return diagnostics

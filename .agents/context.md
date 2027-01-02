@@ -16,7 +16,7 @@ Read [decisions](decisions.md) before changing the analysis/generation boundary 
 | `internal/analyzer` | Direct YQL parse contexts, catalog evolution, name/type resolution and diagnostics |
 | `internal/yql/builtins` | Strict supported YQL function, cast and common-type rules |
 | `internal/model` | Resolved query/catalog data, type equality and diagnostic formatting |
-| `internal/codegen/{golang,python,cpp,csharp,java,kotlin,typescript,rust,php}` | Language naming and SDK-specific bindings, decoding and source rendering |
+| `internal/codegen/{golang,python,cpp,csharp,java,kotlin,typescript,rust,php,haskell}` | Language naming and SDK-specific bindings, decoding and source rendering |
 | `internal/endtoend` | CLI fixtures, expected diagnostics and generated golden files |
 | `examples` | SQL, configuration and code grouped by example family, then language and runtime |
 | `tests/examples` | Shared runtime builds and sequential cross-example acceptance tests |
@@ -28,7 +28,7 @@ Read [decisions](decisions.md) before changing the analysis/generation boundary 
 - [Compatibility](../docs/compatibility.md): supported config, queries, schema migrations, intentional exclusions and output ownership.
 - [YQL built-ins](../docs/yql-builtins.md): complete upstream reference-section inventory and remaining semantic/type prerequisites, distinct from the implemented function subset.
 - [Database-assisted analysis](../docs/database-analysis.md): live schema discovery, drift checks and connection settings.
-- [Targets](../docs/targets.md), [C++](../docs/cpp.md), [C#](../docs/csharp.md), [Java](../docs/java.md), [Kotlin](../docs/kotlin.md), [TypeScript](../docs/typescript.md), [Rust](../docs/rust.md), [PHP](../docs/php.md): generated API and runtime contracts.
+- [Targets](../docs/targets.md), [C++](../docs/cpp.md), [C#](../docs/csharp.md), [Java](../docs/java.md), [Kotlin](../docs/kotlin.md), [TypeScript](../docs/typescript.md), [Rust](../docs/rust.md), [PHP](../docs/php.md), [Haskell](../docs/haskell.md): generated API and runtime contracts.
 - [Installation](../docs/installation.md): release artifacts, checksum and version checks.
 - [Changelog](../CHANGELOG.md): pending Unreleased entries and published stable versions.
 - [Provenance](../docs/provenance.md): source attribution, adaptations and licenses.

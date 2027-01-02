@@ -226,6 +226,12 @@ func analyzeQuery(catalog model.Catalog, block queryBlock) (model.AnalyzedQuery,
 		}
 	}
 	query.Parameters = parameters
+	if len(parameters) > 0 {
+		query.Syntax.BindNames = make(map[string]string)
+		for _, bind := range tree.binds {
+			query.Syntax.BindNames[bindName(bind)] = bind.GetStop().GetText()
+		}
+	}
 	query.ParameterColumns = parameterColumns(catalog, block, tree, query.Syntax)
 	for _, parameter := range parameters {
 		if previous, ok := resultParameters[parameter.Name]; ok && !previous.Equal(parameter.Type) {

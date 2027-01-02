@@ -11,18 +11,18 @@ import (
 func TestImplicitProjectionNames(t *testing.T) {
 	schema := `CREATE TABLE records (id Uint64 NOT NULL, column0 Uint64, PRIMARY KEY(id));`
 	for _, tc := range []struct {
-		sql   string
-		names []string
+		sql, normalized string
+		names           []string
 	}{
-		{`SELECT 1, 2 + 3, CAST(1 AS Uint64);`, []string{"column0", "column1", "column2"}},
-		{`SELECT 1 AS z, 2;`, []string{"z", "column1"}},
-		{`SELECT "Привет 😀 ?"u /* keep */, 2 AS Column0;`, []string{"column0", "Column0"}},
-		{`SELECT 1, 2 AS column0;`, []string{"column0", "column1"}},
-		{`SELECT 1 AS column2, 2, 3;`, []string{"column1", "column2", "column3"}},
-		{`SELECT 1 AS z, 2 AS column2, 3, 4;`, []string{"column2", "column3", "column4", "z"}},
-		{`SELECT (id), COALESCE(column0, 0ul) FROM records;`, []string{"id", "column1"}},
-		{`SELECT a.column0, b.id, 1 FROM records AS a JOIN records AS b ON a.id=b.id;`, []string{"a.column0", "b.id", "column2"}},
-		{`SELECT 1, a.column0 FROM records AS a JOIN records AS b ON a.id=b.id;`, []string{"column0", "a.column0"}},
+		{`SELECT 1, 2 + 3, CAST(1 AS Uint64);`, "", []string{"column0", "column1", "column2"}},
+		{`SELECT 1 AS z, 2;`, "", []string{"z", "column1"}},
+		{`SELECT "Привет 😀 ?"u /* keep */, 2 AS Column0;`, "", []string{"column0", "Column0"}},
+		{`SELECT 1, 2 AS column0;`, "SELECT 1 AS `column1`, 2 AS column0;", []string{"column1", "column0"}},
+		{`SELECT 1 AS column2, 2, 3;`, "SELECT 1 AS column2, 2, 3 AS `column3`;", []string{"column2", "column1", "column3"}},
+		{`SELECT 1 AS z, 2 AS column2, 3 /* keep */, 4;`, "SELECT 1 AS z, 2 AS column2, 3 AS `column3` /* keep */, 4 AS `column4`;", []string{"z", "column2", "column3", "column4"}},
+		{`SELECT (id), COALESCE(column0, 0ul) FROM records;`, "", []string{"id", "column1"}},
+		{`SELECT a.column0, b.id, 1 FROM records AS a JOIN records AS b ON a.id=b.id;`, "", []string{"a.column0", "b.id", "column2"}},
+		{`SELECT 1, a.column0 FROM records AS a JOIN records AS b ON a.id=b.id;`, "", []string{"column0", "a.column0"}},
 	} {
 		t.Run(tc.sql, func(t *testing.T) {
 			sql := "-- name: Read :many\n" + tc.sql
@@ -34,6 +34,9 @@ func TestImplicitProjectionNames(t *testing.T) {
 				names = append(names, column.ResultName())
 			}
 			require.Equal(t, tc.names, names)
+			if tc.normalized != "" {
+				sql = "-- name: Read :many\n" + tc.normalized
+			}
 			require.Equal(t, sql, query.SQL)
 		})
 	}

@@ -130,6 +130,7 @@ import (
 	"context"
 	ydb "github.com/ydb-platform/ydb-go-sdk/v3"
 	"io"
+	"os"
 	"reflect"
 	$SQL_IMPORT
 	"testing"
@@ -225,12 +226,10 @@ func TestSharedExpressions(t *testing.T) {
 	if err != nil || len(mixed) != 3 || mixed[0].ID != 1 || mixed[0].Column1 != 0 || mixed[1].ID != 2 || mixed[1].Column1 != 7 {
 		t.Fatalf("wildcard and original implicit ORDER BY name: %+v %v", mixed, err)
 	}
-	// The authored wildcard and the normalized explicit projection have different
-	// wire orders; check each independently instead of deriving both from analysis.
 	rawCollision := "SELECT t.*, 1, 2 AS column1 FROM "+collisionTable+" AS t;"
-	checkMetadata(t, ctx, driver, rawCollision, []string{"column1", "column2", "za", "zb"}, []string{"Int32", "Int32", "Utf8", "Uint64"})
 	checkMetadata(t, ctx, driver, $COLLISION_SQL, []string{"za", "zb", "column2", "column1"}, []string{"Utf8", "Uint64", "Int32", "Int32"})
-	checkRawWildcardCollision(t, ctx, driver, rawCollision)
+	nightly := os.Getenv("SQLC_YDB_TEST_NIGHTLY") == "1"
+	checkRawWildcardCollision(t, ctx, driver, rawCollision, nightly)
 	collision, err := q.WildcardCollision(ctx)
 	if err != nil || collision.Za != "after" || collision.Zb != ^uint64(0) || collision.Column1 != 2 || collision.Column2 != 1 {
 		t.Fatalf("normalized wildcard collision positional decoding: %+v %v", collision, err)
@@ -240,14 +239,36 @@ func TestSharedExpressions(t *testing.T) {
 	if err != nil || builtins.Today.IsZero() || builtins.Seconds.Before(before) || builtins.Micros.Before(before) || builtins.RandomValue < 0 || builtins.RandomValue >= 1 || len(builtins.Version) == 0 || builtins.Replacement == nil || *builtins.Replacement != 1.5 || len(builtins.TimestampText) == 0 || builtins.TimestampNumber < uint64(before.UnixMicro()) || builtins.InvalidTimestamp != nil {
 		t.Fatalf("builtins: %+v %v", builtins, err)
 	}
-	for _, statement := range []string{"SELECT COUNT_IF(true);", "SELECT COUNT(*) AS n;", "SELECT 1u AND true;", "SELECT Random();", "SELECT RandomNumber();", "SELECT RandomUuid();"} {
+	row, err := driver.Query().QueryRow(ctx, "SELECT COUNT(*) AS n;")
+	if nightly {
+		if err != nil {
+			t.Fatal(err)
+		}
+		var count uint64
+		if err := row.Scan(&count); err != nil || count != 1 {
+			t.Fatalf("COUNT(*) without FROM: %d %v", count, err)
+		}
+	} else if err == nil {
+		t.Fatal("expected 26.3.1.8 to reject COUNT(*) without FROM")
+	}
+	for _, statement := range []string{"SELECT COUNT_IF(true);", "SELECT 1u AND true;", "SELECT Random();", "SELECT RandomNumber();", "SELECT RandomUuid();"} {
 		if err := driver.Query().Exec(ctx, statement); err == nil {
 			t.Errorf("invalid expression accepted: %s", statement)
 		}
 	}
 }
-func checkRawWildcardCollision(t *testing.T, ctx context.Context, driver *ydb.Driver, statement string) {
+func checkRawWildcardCollision(t *testing.T, ctx context.Context, driver *ydb.Driver, statement string, nightly bool) {
 	t.Helper()
+	var column1, column2 int32
+	var za string
+	var zb uint64
+	dest := []any{&column1, &column2, &za, &zb}
+	if nightly {
+		checkMetadata(t, ctx, driver, statement, []string{"za", "zb", "column2", "column1"}, []string{"Utf8", "Uint64", "Int32", "Int32"})
+		dest = []any{&za, &zb, &column2, &column1}
+	} else {
+		checkMetadata(t, ctx, driver, statement, []string{"column1", "column2", "za", "zb"}, []string{"Int32", "Int32", "Utf8", "Uint64"})
+	}
 	result, err := driver.Query().Query(ctx, statement)
 	if err != nil {
 		t.Fatal(err)
@@ -261,10 +282,7 @@ func checkRawWildcardCollision(t *testing.T, ctx context.Context, driver *ydb.Dr
 	if err != nil {
 		t.Fatal(err)
 	}
-	var column1, column2 int32
-	var za string
-	var zb uint64
-	if err := row.Scan(&column1, &column2, &za, &zb); err != nil {
+	if err := row.Scan(dest...); err != nil {
 		t.Fatal(err)
 	}
 	if column1 != 2 || column2 != 1 || za != "after" || zb != ^uint64(0) {

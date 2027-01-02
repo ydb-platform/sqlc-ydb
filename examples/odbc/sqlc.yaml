@@ -1,0 +1,18 @@
+version: "2"
+sql:
+  - engine: ydb
+    schema: schema.sql
+    queries: queries.sql
+    analyzer:
+      parameters:
+        EchoValues:
+          number: Int32
+          flag: Bool
+          payload: String?
+          score: Double?
+        CapturedValue:
+          v: Int64
+    gen:
+      haskell:
+        out: haskell
+        runtime: odbc

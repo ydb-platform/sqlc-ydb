@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+. /etc/os-release
+if [[ "$ID" != ubuntu || "$VERSION_ID" != 24.04 || "$(dpkg --print-architecture)" != amd64 ]]; then
+  echo 'Haskell YDB ODBC checks require Ubuntu 24.04 amd64' >&2
+  exit 1
+fi
+
+download_dir=$(mktemp -d)
+trap 'rm -rf "$download_dir"' EXIT
+
+ydb_odbc_package=ydb-odbc_3.31.0_amd64.deb
+# hdbc/hdbc-odbc#54 fixes one-byte text results with zero-width VARCHAR metadata.
+hdbc_odbc_commit=5b3c81455dd30ad6e79875e8ac3dd4f5c599977d
+curl --fail --location --connect-timeout 15 --max-time 120 --retry 3 \
+  "https://github.com/ydb-platform/ydb-cpp-sdk/releases/download/v3.31.0/$ydb_odbc_package" \
+  -o "$download_dir/$ydb_odbc_package"
+curl --fail --location --connect-timeout 15 --max-time 120 --retry 3 \
+  "https://codeload.github.com/hdbc/hdbc-odbc/tar.gz/$hdbc_odbc_commit" \
+  -o "$download_dir/hdbc-odbc.tar.gz"
+(
+  cd "$download_dir"
+  sha256sum --check --strict <<EOF
+0fd3962260b0131aa792e0cf590720308174d9bdddebedaed716f46a4cc1af3c  $ydb_odbc_package
+425168bd6db6050efcb2ce6c0e7b30bbe5c153efca8033d2de08020a8a71c071  hdbc-odbc.tar.gz
+EOF
+)
+
+# Let APT's unprivileged user read the verified package.
+chmod a+x "$download_dir"
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends \
+  ghc libghc-concurrent-extra-dev libghc-hdbc-dev unixodbc-dev \
+  "$download_dir/$ydb_odbc_package"
+
+mkdir "$download_dir/hdbc-odbc"
+tar -xzf "$download_dir/hdbc-odbc.tar.gz" -C "$download_dir/hdbc-odbc" --strip-components=1
+cd "$download_dir/hdbc-odbc"
+/usr/bin/runghc Setup.hs configure --global --prefix=/usr/local --with-compiler=/usr/bin/ghc --with-hc-pkg=/usr/bin/ghc-pkg
+/usr/bin/runghc Setup.hs build
+sudo /usr/bin/runghc Setup.hs install
