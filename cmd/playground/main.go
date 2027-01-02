@@ -33,23 +33,30 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address")
 	schemaPath := flag.String("mcp-schema", "", "YQL schema file to load at startup for plain YQL MCP calls")
 	flag.Parse()
+	server, err := newServer(*addr, *schemaPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("sqlc-ydb playground at http://%s", server.Addr)
+	log.Fatal(server.ListenAndServe())
+}
+
+func newServer(addr, schemaPath string) (*http.Server, error) {
 	var schema string
-	if *schemaPath != "" {
-		data, err := os.ReadFile(*schemaPath)
+	if schemaPath != "" {
+		data, err := os.ReadFile(schemaPath)
 		if err != nil {
-			log.Fatal(err)
+			return nil, err
 		}
 		schema = string(data)
 	}
-	server := &http.Server{
-		Addr:         *addr,
+	return &http.Server{
+		Addr:         addr,
 		Handler:      handler(schema),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  time.Minute,
-	}
-	log.Printf("sqlc-ydb playground at http://%s", *addr)
-	log.Fatal(server.ListenAndServe())
+	}, nil
 }
 
 type profile struct {

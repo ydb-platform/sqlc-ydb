@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,9 +19,9 @@ const (
 	fromFiles = "sqlc_ydb_generate"
 )
 
-func connectPlayground(t *testing.T, schema string) *mcp.ClientSession {
+func connectPlayground(t *testing.T, h http.Handler) *mcp.ClientSession {
 	t.Helper()
-	server := httptest.NewServer(handler(schema))
+	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
 	client := mcp.NewClient(&mcp.Implementation{Name: "playground-test", Version: "test"}, nil)
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: server.URL + "/mcp"}, nil)
@@ -45,7 +47,7 @@ func callTool(t *testing.T, session *mcp.ClientSession, name string, args any) g
 }
 
 func TestMCPGenerate(t *testing.T) {
-	session := connectPlayground(t, playgroundSchema)
+	session := connectPlayground(t, handler(playgroundSchema))
 	listed, err := session.ListTools(t.Context(), nil)
 	require.NoError(t, err)
 	var names []string
@@ -78,7 +80,9 @@ func TestMCPGenerate(t *testing.T) {
 }
 
 func TestMCPPlainYQL(t *testing.T) {
-	session := connectPlayground(t, "")
+	server, err := newServer("127.0.0.1:0", "")
+	require.NoError(t, err)
+	session := connectPlayground(t, server.Handler)
 	out := callTool(t, session, fromYQL, yqlInput{Language: "go", Query: "SELECT 1 AS value;"})
 	require.Equal(t, "-- name: RunQuery :many\nSELECT 1 AS value;", out.Query)
 	require.Contains(t, out.Config, "sql_package: database/sql")
@@ -93,8 +97,27 @@ func TestMCPPlainYQL(t *testing.T) {
 	require.Equal(t, "-- name: RunQuery :exec\n"+query, out.Query)
 }
 
+func TestMCPStartupSchema(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "schema.sql")
+	_, err := newServer("127.0.0.1:0", path)
+	require.ErrorIs(t, err, os.ErrNotExist)
+
+	require.NoError(t, os.WriteFile(path, []byte(playgroundSchema), 0600))
+	server, err := newServer("127.0.0.1:0", path)
+	require.NoError(t, err)
+	require.NoError(t, os.Remove(path))
+	session := connectPlayground(t, server.Handler)
+	in := yqlInput{Language: "go", Query: "SELECT name FROM authors;"}
+	out := callTool(t, session, fromYQL, in)
+	require.Equal(t, "-- name: RunQuery :many\n"+in.Query, out.Query)
+
+	in.Schema = "CREATE TABLE books (id Int64 NOT NULL, PRIMARY KEY (id));"
+	in.Query = "SELECT id FROM books;"
+	callTool(t, session, fromYQL, in)
+}
+
 func TestMCPMixedScript(t *testing.T) {
-	session := connectPlayground(t, playgroundSchema)
+	session := connectPlayground(t, handler(playgroundSchema))
 	const query = "DECLARE $id AS Int64; DELETE FROM authors WHERE id = $id; SELECT name FROM authors;"
 	out := callTool(t, session, fromYQL, yqlInput{Language: "go", Query: query})
 	require.Equal(t, "-- name: RunQuery :many\n"+query, out.Query)
@@ -103,7 +126,7 @@ func TestMCPMixedScript(t *testing.T) {
 }
 
 func TestMCPRejectsInvalidInputs(t *testing.T) {
-	session := connectPlayground(t, playgroundSchema)
+	session := connectPlayground(t, handler(playgroundSchema))
 	yaml, err := preset("go", "ydb")
 	require.NoError(t, err)
 	for _, tc := range []struct {
@@ -113,9 +136,14 @@ func TestMCPRejectsInvalidInputs(t *testing.T) {
 	}{
 		{fromFiles, input{Schema: playgroundSchema, Query: playgroundQuery, Config: strings.Replace(yaml, "    gen:", "    database: {uri: 'grpc://localhost:2136/db'}\n    gen:", 1)}, "offline"},
 		{fromYQL, map[string]string{"query": "SELECT 1;"}, "language"},
+		{fromYQL, yqlInput{Query: "SELECT 1;"}, "specify a target language"},
+		{fromYQL, yqlInput{Language: "go", Query: "-- name: Existing :one\nSELECT 1;"}, "expected plain YQL"},
 		{fromYQL, yqlInput{Language: "go", Runtime: "jdbc", Query: "SELECT 1;"}, "jdbc"},
 		{fromYQL, yqlInput{Language: "go", Name: "Bad\nSELECT 1;", Query: "SELECT 2;"}, "identifier"},
 		{fromYQL, yqlInput{Language: "go", Query: "DELETE FROM authors;", SingleRow: true}, "single_row"},
+		{fromYQL, yqlInput{Language: "go", Query: "UPSERT INTO authors (id, name) VALUES ($id, $name, $bio);"}, "VALUES has 3 expressions for 2 target columns"},
+		{fromYQL, yqlInput{Language: "go", Query: "UPDATE authors SET title = $title;"}, `unknown column "title"`},
+		{fromYQL, yqlInput{Language: "go", Query: "DELETE FROM authors RETURNING title;"}, `unknown RETURNING column "title"`},
 		{fromYQL, yqlInput{Language: "go", Query: "SELECT $id AS id;"}, "DECLARE"},
 		{fromYQL, yqlInput{Language: "go", Query: "SELECT * FROM authors;", Schema: "CREATE TABLE books (id Int64, PRIMARY KEY (id));"}, "unknown table"},
 	} {

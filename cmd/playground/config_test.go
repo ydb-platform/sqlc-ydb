@@ -117,14 +117,13 @@ sql: # root comment
 }
 
 func TestEditConfigErrors(t *testing.T) {
-	const valid = `version: "2"
-sql:
-  - engine: ydb
+	const querySet = `  - engine: ydb
     schema: schema.sql
     queries: query.sql
     gen:
       go: {out: db}
 `
+	const valid = "version: \"2\"\nsql:\n" + querySet
 	linked := strings.Replace(valid, "{out: db}", "{out: db, rename: {id: &id MyID}, overrides: [{db_type: Int32, go_type: *id}]}", 1)
 	server := handler("")
 	for _, tc := range []struct {
@@ -132,13 +131,20 @@ sql:
 		want string
 	}{
 		{configEdit{Config: "version: ["}, "yaml:"},
+		{configEdit{Config: "version: \"2\"\nsql: []"}, "no SQL query sets"},
+		{configEdit{Config: valid + querySet}, "one SQL query set"},
+		{configEdit{Config: "version: \"2\"\n<<:\n  sql:\n" + querySet}, "use YAML mode"},
+		{configEdit{Config: strings.Replace(valid, "go: {out: db}", "{}", 1)}, "add a generator"},
+		{configEdit{Config: strings.Replace(valid, "{out: db}", "null", 1)}, "use YAML mode to edit gen.go"},
+		{configEdit{Config: strings.Replace(valid, "{out: db}", "{}", 1)}, "gen.go.out is required"},
+		{configEdit{Config: valid + "      python: {}\n"}, "gen.python.out is required"},
 		{configEdit{Config: linked}, "use YAML mode"},
 		{configEdit{Config: linked, Changes: map[string]map[string]any{"go": {"rename": map[string]string{"id": "OtherName"}}}}, "use YAML mode"},
 		{configEdit{Config: valid, Changes: map[string]map[string]any{"go": {"runtime": "ydb"}}}, "gen.go.runtime"},
 		{configEdit{Config: valid, Changes: map[string]map[string]any{"python": {"out": "py"}}}, "no generator configured for python"},
 	} {
 		recorder := post(t, server, "/api/config", tc.edit)
-		require.Equal(t, http.StatusBadRequest, recorder.Code)
+		require.Equal(t, http.StatusBadRequest, recorder.Code, tc.edit.Config)
 		require.Contains(t, recorder.Body.String(), "sqlc.yaml: ")
 		require.Contains(t, recorder.Body.String(), tc.want)
 	}

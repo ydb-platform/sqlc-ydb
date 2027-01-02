@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/require"
 	"github.com/ydb-platform/sqlc-ydb/internal/cli"
@@ -122,6 +124,7 @@ sql:
 	}{
 		{"config", playgroundQuery, "version: [", "sqlc.yaml"},
 		{"sql", "-- name: Broken :one\nSELECT * FROM missing;", valid, "missing"},
+		{"unsupported command", "-- name: Remove :execrows\nDELETE FROM authors;", valid, "Go generation: Remove: :execrows"},
 		{"schema path", playgroundQuery, strings.Replace(valid, "schema.sql", "../schema.sql", 1), "schema: schema.sql"},
 		{"database", playgroundQuery, valid + "    database: {uri: 'grpc://localhost:2136/db'}", "offline"},
 		{"output path", playgroundQuery, strings.Replace(valid, "out: db", "out: ../db", 1), "relative output"},
@@ -162,4 +165,13 @@ func TestPlaygroundHTTP(t *testing.T) {
 	}
 	recorder := post(t, server, "/generate", input{Query: strings.Repeat("x", 256<<10)})
 	require.Equal(t, http.StatusRequestEntityTooLarge, recorder.Code)
+}
+
+func TestEditConfigInterruptedUpload(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/config", iotest.ErrReader(io.ErrUnexpectedEOF))
+	req.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	handler("").ServeHTTP(recorder, req)
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+	require.Contains(t, recorder.Body.String(), io.ErrUnexpectedEOF.Error())
 }
