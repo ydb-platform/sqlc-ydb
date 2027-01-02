@@ -64,7 +64,7 @@ main { display: flex; flex: 1; min-height: 0; flex-direction: column; padding: 0
 .toolbar { padding: 16px 0; gap: 20px; flex-wrap: wrap; }
 label { color: var(--muted); font-weight: 500; font-size: 13px; }
 .auto { cursor: pointer; margin-left: auto; }
-input { accent-color: #3066e6; margin: 0; width: 16px; height: 16px; }
+input[type=checkbox] { accent-color: #3066e6; margin: 0; width: 16px; height: 16px; }
 #generate { background: #275edb; color: white; border-color: transparent; padding: 0 18px; }
 #generate:hover { background: #194dc3; }
 #generate:focus-visible { outline-color: white; outline-offset: -4px; }
@@ -170,10 +170,66 @@ footer a, footer button { color: inherit; gap: 6px; }
   header a { display: none; }
   main { padding: 0 8px 8px; }
   .toolbar { display: grid; grid-template-columns: 1fr 1fr; padding: 10px 0; }
-  label:not(.auto) { display: grid; gap: 4px; }
+  .toolbar label:not(.auto) { display: grid; gap: 4px; }
   .auto { margin: 0; }
   #generate { justify-content: center; }
   nav strong { margin: 0 10px; }
   nav button { padding: 0 9px; font-size: 12px; }
   .workspace { gap: 10px; }
+}
+
+#modes:not([hidden]), #modes [role=group], #settings label:not([hidden]) {
+  display: flex;
+  align-items: center;
+}
+#modes { padding: 10px 16px; gap: 14px; border-bottom: 1px solid var(--edge); }
+#modes [role=group] { background: var(--page); border-radius: 8px; padding: 3px; }
+#modes button { font-size: 13px; padding: 6px 12px; color: var(--muted); }
+#modes [aria-pressed=true] {
+  background: var(--paper);
+  color: var(--active);
+  box-shadow: 0 1px 3px #14294d24;
+}
+#config-message { color: var(--danger); font-size: 12px; overflow-wrap: anywhere; max-height: 60px; overflow: auto; }
+#settings { contain: size; min-height: 0; flex: 1; overflow: auto; padding: 0 20px; }
+#settings fieldset { border: 0; min-width: 0; margin: 0; padding: 0 0 16px; }
+#settings legend { font-weight: 650; font-size: 16px; padding: 16px 0 6px; }
+#settings label, #settings details {
+  font: 13px var(--mono);
+  color: var(--ink);
+  padding: 12px 0;
+  gap: 14px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--edge);
+}
+#settings small {
+  display: block;
+  font: 12px/1.45 system-ui, sans-serif;
+  color: var(--muted);
+  margin-top: 4px;
+}
+#settings input:not([type=checkbox]), #settings select {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  min-width: 0;
+  width: 35%;
+  height: 34px;
+  flex: none;
+  padding: 0 8px;
+  font: 13px var(--mono);
+}
+#settings input[type=checkbox] { flex: none; cursor: pointer; }
+#settings summary { cursor: pointer; }
+#settings button { color: var(--active); font: 500 13px system-ui, sans-serif; margin-top: 10px; }
+#settings .entry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+#settings .entry [hidden] { display: none; }
+#settings .entry label { border: 0; padding: 0; gap: 6px; }
+#settings .entry button { color: var(--danger); margin: 0; }
+@media (max-width: 680px) {
+  #settings { padding: 0 12px; }
+  #settings label { flex-wrap: wrap; gap: 8px; }
+  #settings label > span { flex: 1; }
+  #settings input:not([type=checkbox]), #settings select { width: 100%; }
 }

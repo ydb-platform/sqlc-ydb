@@ -70,6 +70,7 @@ func handler() http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(profiles)
 	})
+	mux.HandleFunc("POST /api/config", editConfig)
 	mux.HandleFunc("POST /generate", generate)
 	return http.NewCrossOriginProtection().Handler(mux)
 }
@@ -85,24 +86,31 @@ type file struct {
 	Contents string `json:"contents"`
 }
 
-func generate(w http.ResponseWriter, r *http.Request) {
+func readRequest(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType != "application/json" {
 		http.Error(w, "Expected application/json", http.StatusUnsupportedMediaType)
-		return
+		return false
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<10))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			http.Error(w, "Playground input exceeds 256 KiB", http.StatusRequestEntityTooLarge)
-			return
+			return false
 		}
 		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
+		return false
 	}
-	var in input
-	if err := json.Unmarshal(body, &in); err != nil {
+	if err := json.Unmarshal(body, dst); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func generate(w http.ResponseWriter, r *http.Request) {
+	var in input
+	if !readRequest(w, r, &in) {
 		return
 	}
 	files, err := in.generate()

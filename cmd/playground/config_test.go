@@ -1,0 +1,114 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/ydb-platform/sqlc-ydb/internal/config"
+)
+
+func TestEditConfigCatalogProfiles(t *testing.T) {
+	server := handler()
+	for _, generator := range config.Generators() {
+		for _, runtime := range generator.Runtimes {
+			t.Run(generator.Language+"/"+runtime, func(t *testing.T) {
+				profiles, err := config.InitProfiles(generator.Language, runtime)
+				require.NoError(t, err)
+				data, err := config.InitYAML(profiles)
+				require.NoError(t, err)
+
+				recorder := post(t, server, "/api/config", configEdit{Config: string(data)})
+				require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+				var targets []target
+				require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &targets))
+				require.Len(t, targets, 1)
+				got := targets[0]
+				require.Equal(t, generator.Language, got.Language)
+				require.Equal(t, generator.Options, got.Options)
+				require.Equal(t, runtime, got.Values[generator.RuntimeKey])
+				for _, option := range generator.Options {
+					require.Contains(t, got.Values, option.Name)
+				}
+			})
+		}
+	}
+}
+
+func TestEditConfigPreservesYAMLAndAppliesChanges(t *testing.T) {
+	const input = `version: "2"
+sql: # root comment
+  - engine: ydb
+    schema: schema.sql
+    queries: query.sql
+    analyzer:
+      parameters:
+        GetAuthor:
+          id: Int64 # analyzer comment
+    gen:
+      go:
+        out: db # output comment
+        emit_interface: false # option comment
+      python:
+        out: py
+`
+	recorder := post(t, handler(), "/api/config", configEdit{
+		Config: input,
+		Changes: map[string]map[string]any{
+			"go": {
+				"emit_interface":        true,
+				"build_tags":            "integration",
+				"json_tags_case_style":  "snake",
+				"query_parameter_limit": 0,
+				"rename":                map[string]any{"author_id": "AuthorID"},
+				"overrides":             []any{map[string]any{"db_type": "Utf8", "go_type": "string"}},
+			},
+			"python": {"emit_async_querier": true},
+		},
+	})
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	var output string
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &output))
+	for _, comment := range []string{"# root comment", "# analyzer comment", "# output comment", "# option comment"} {
+		require.Contains(t, output, comment)
+	}
+	c, err := config.Parse([]byte(output))
+	require.NoError(t, err)
+	sql := c.SQL[0]
+	require.Equal(t, "Int64", sql.Analyzer.Parameters["GetAuthor"]["id"])
+	g := sql.Gen.Go
+	require.True(t, g.EmitInterface)
+	require.Equal(t, "integration", g.BuildTags)
+	require.Equal(t, "snake", g.JSONTagsCaseStyle)
+	require.EqualValues(t, 0, *g.QueryParameterLimit)
+	require.Equal(t, "AuthorID", g.Rename["author_id"])
+	require.Len(t, g.Overrides, 1)
+	require.Equal(t, "string", g.Overrides[0].GoType.Type)
+	require.True(t, sql.Gen.Python.EmitAsyncQuerier)
+}
+
+func TestEditConfigErrors(t *testing.T) {
+	const valid = `version: "2"
+sql:
+  - engine: ydb
+    schema: schema.sql
+    queries: query.sql
+    gen:
+      go: {out: db}
+`
+	server := handler()
+	for _, tc := range []struct {
+		edit configEdit
+		want string
+	}{
+		{configEdit{Config: "version: ["}, "yaml:"},
+		{configEdit{Config: valid, Changes: map[string]map[string]any{"go": {"runtime": "ydb"}}}, "gen.go.runtime"},
+		{configEdit{Config: valid, Changes: map[string]map[string]any{"python": {"out": "py"}}}, "no generator configured for python"},
+	} {
+		recorder := post(t, server, "/api/config", tc.edit)
+		require.Equal(t, http.StatusBadRequest, recorder.Code)
+		require.Contains(t, recorder.Body.String(), "sqlc.yaml: ")
+		require.Contains(t, recorder.Body.String(), tc.want)
+	}
+}

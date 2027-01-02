@@ -20,11 +20,11 @@ const (
 	playgroundQuery  = "-- name: GetAuthor :one\nSELECT id, name FROM authors WHERE id = $id;\n-- name: ListAuthors :many\nSELECT id, name FROM authors;\n"
 )
 
-func post(t *testing.T, server http.Handler, in input) *httptest.ResponseRecorder {
+func post(t *testing.T, server http.Handler, path string, in any) *httptest.ResponseRecorder {
 	t.Helper()
 	data, err := json.Marshal(in)
 	require.NoError(t, err)
-	req := httptest.NewRequest(http.MethodPost, "/generate", bytes.NewReader(data))
+	req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(data))
 	req.Header.Set("Content-Type", "application/json")
 	recorder := httptest.NewRecorder()
 	server.ServeHTTP(recorder, req)
@@ -52,7 +52,7 @@ func TestGenerateEveryProfileMatchesCLI(t *testing.T) {
 	for _, profile := range profiles {
 		t.Run(profile.Language+"/"+profile.Runtime, func(t *testing.T) {
 			in := input{Schema: playgroundSchema, Query: playgroundQuery, Config: profile.Config}
-			recorder := post(t, server, in)
+			recorder := post(t, server, "/generate", in)
 			require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 			var got []file
 			require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &got))
@@ -95,7 +95,7 @@ sql:
       python: {out: py, emit_async_querier: true}
 `,
 	}
-	recorder := post(t, handler(), in)
+	recorder := post(t, handler(), "/generate", in)
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 	var files []file
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &files))
@@ -128,7 +128,7 @@ sql:
 		{"extra query set", playgroundQuery, valid + strings.TrimPrefix(valid, "version: \"2\"\nsql:\n"), "one SQL query set"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			recorder := post(t, server, input{Schema: playgroundSchema, Query: tc.query, Config: tc.config})
+			recorder := post(t, server, "/generate", input{Schema: playgroundSchema, Query: tc.query, Config: tc.config})
 			require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
 			require.Contains(t, recorder.Body.String(), tc.want)
 		})
@@ -137,7 +137,7 @@ sql:
 
 func TestPlaygroundHTTP(t *testing.T) {
 	server := handler()
-	for _, path := range []string{"/", "/style.css", "/playground.js"} {
+	for _, path := range []string{"/", "/style.css", "/playground.js", "/config.js"} {
 		recorder := httptest.NewRecorder()
 		server.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 		require.Equal(t, http.StatusOK, recorder.Code, path)
@@ -157,6 +157,6 @@ func TestPlaygroundHTTP(t *testing.T) {
 		server.ServeHTTP(recorder, req)
 		require.Equal(t, tc.status, recorder.Code)
 	}
-	recorder := post(t, server, input{Query: strings.Repeat("x", 256<<10)})
+	recorder := post(t, server, "/generate", input{Query: strings.Repeat("x", 256<<10)})
 	require.Equal(t, http.StatusRequestEntityTooLarge, recorder.Code)
 }

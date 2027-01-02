@@ -1,3 +1,5 @@
+import {configRequest, targetSettings} from "./config.js";
+
 const byId = id => document.getElementById(id);
 const language = byId("language"), runtime = byId("runtime"), config = byId("config");
 const code = byId("code"), highlight = byId("highlight"), status = byId("status");
@@ -8,8 +10,10 @@ const labels = {
   dapper: "Dapper", jdbc: "JDBC", jooq: "jOOQ", exposed: "Exposed",
   "haskell/odbc": "HDBC-odbc", "ruby/odbc": "ruby-odbc", "r/odbc": "DBI and odbc",
 };
+const settings = byId("settings"), modes = byId("modes"), message = byId("config-message");
 let editor = byId("query");
 let profiles, customConfig, activeFile, timer, request;
+let draft;
 
 function inputs() {
   return {schema: byId("schema").value, query: byId("query").value, config: config.value};
@@ -28,7 +32,7 @@ function selectLanguage(selected) {
 function useProfile() {
   const preset = profiles.find(p => p.language === language.value && p.runtime === runtime.value);
   config.value = preset ? preset.config : customConfig;
-  renderInput();
+  if (editor === config) showEditor();
 }
 
 function useCustomConfig() {
@@ -42,7 +46,11 @@ language.onchange = () => {
   selectLanguage();
   runtime.onchange();
 };
-runtime.onchange = () => {
+runtime.onchange = async () => {
+  if (draft && !await syncConfig()) {
+    useCustomConfig();
+    return;
+  }
   useProfile();
   changed(0);
 };
@@ -97,22 +105,90 @@ function renderInput() {
   cursor();
 }
 
+async function syncConfig() {
+  const edit = draft;
+  if (!edit) return true;
+  const invalid = settings.querySelector("input:invalid");
+  if (invalid) {
+    message.textContent = invalid.name + " — " + invalid.validationMessage;
+    return false;
+  }
+  try {
+    const yaml = await configRequest(edit.source, edit.changes);
+    if (edit !== draft) return !draft;
+    config.value = customConfig = yaml;
+    draft = undefined;
+    message.textContent = "";
+    return true;
+  } catch (error) {
+    if (edit === draft) message.textContent = error.message;
+    return false;
+  }
+}
+
+async function showEditor() {
+  modes.hidden = editor !== config;
+  const visual = !modes.hidden && byId("visual").ariaPressed === "true";
+  settings.hidden = !visual;
+  byId("input").hidden = visual;
+  byId("cursor").hidden = visual;
+  byId("format").textContent = visual ? "Generator options" : editor === config ? "YAML" : "YQL";
+  message.textContent = "";
+  if (!visual) {
+    renderInput();
+    return;
+  }
+  settings.replaceChildren();
+  const source = config.value;
+  const changes = {};
+  function change(target, name, value) {
+    message.textContent = "";
+    (changes[target] ??= {})[name] = value;
+    draft = {source, changes};
+    useCustomConfig();
+    changed(500);
+  }
+  try {
+    const targets = await configRequest(source);
+    if (config.value !== source || settings.hidden || draft) return;
+    settings.replaceChildren(...targets.map(target =>
+      targetSettings(target, labels[target.language] ?? target.language, change)));
+  } catch (error) {
+    if (config.value !== source || settings.hidden || draft) return;
+    byId("yaml").click();
+    message.textContent = error.message;
+  }
+}
+
+for (const mode of modes.querySelectorAll("button")) {
+  mode.onclick = async () => {
+    if (mode.ariaPressed === "true" || (draft && !await syncConfig())) return;
+    byId("visual").ariaPressed = String(mode.id === "visual");
+    byId("yaml").ariaPressed = String(mode.id === "yaml");
+    showEditor();
+    if (mode.id === "yaml") config.focus();
+  };
+}
+
 for (const tab of document.querySelectorAll("[data-id]")) {
   const field = byId(tab.dataset.id);
-  tab.onclick = () => {
+  tab.onclick = async () => {
+    if (editor === field || (draft && !await syncConfig())) return;
     document.querySelector("[data-id][aria-pressed=true]").ariaPressed = "false";
     tab.ariaPressed = "true";
     editor.hidden = true;
     editor = field;
     editor.hidden = false;
-    byId("format").textContent = editor === config ? "YAML" : "YQL";
-    renderInput();
-    editor.focus();
+    showEditor();
+    if (settings.hidden) editor.focus();
   };
   field.onscroll = syncScroll;
   field.onselectionchange = cursor;
   field.oninput = () => {
-    if (editor === config) useCustomConfig();
+    if (editor === config) {
+      message.textContent = "";
+      useCustomConfig();
+    }
     renderInput();
     changed(500);
   };
@@ -158,6 +234,10 @@ async function generate() {
   const {signal} = request;
   clearOutput("Generating…");
   try {
+    if (draft && !await syncConfig()) {
+      if (!signal.aborted) showError(new Error(message.textContent));
+      return;
+    }
     const response = await fetch("/generate", {
       method: "POST", signal, headers: {"Content-Type": "application/json"},
       body: JSON.stringify(inputs()),
@@ -210,7 +290,9 @@ async function copy(text) {
 
 window.onhashchange = () => location.reload();
 byId("copy").onclick = () => copy(code.textContent);
-byId("share").onclick = () => copy(location.href.split("#")[0] + "#" + new URLSearchParams(inputs()));
+byId("share").onclick = async () => {
+  if (!draft || await syncConfig()) copy(location.href.split("#")[0] + "#" + new URLSearchParams(inputs()));
+};
 
 try {
   const response = await fetch("/api/profiles");
@@ -226,12 +308,12 @@ try {
   const preset = profiles.find(p => p.config === config.value);
   if (shared.has("config") && !preset) {
     useCustomConfig();
-    renderInput();
   } else {
     if (preset) language.value = preset.language;
     selectLanguage(preset?.runtime);
     useProfile();
   }
+  renderInput();
   generate();
 } catch (error) {
   showError(error);

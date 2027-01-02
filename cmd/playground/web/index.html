@@ -17,11 +17,11 @@
       </svg>
       sqlc-ydb <span>Playground</span>
     </h1>
-    <a href="https://github.com/ydb-platform/sqlc-ydb/blob/main/docs/targets.md" target="_blank" rel="noreferrer">
+    <a href="https://github.com/ydb-platform/sqlc-ydb/blob/main/docs/targets.md" target="_blank" rel="noreferrer" title="Open generator options on GitHub in a new tab">
       <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
       Docs
     </a>
-    <button id="share" title="Copy a link containing the current inputs">
+    <button id="share" title="Copy a link containing the schema, queries and configuration. Anyone with the link can read them.">
       <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>
       Copy link
     </button>
@@ -44,6 +44,20 @@
           <button data-id="query" aria-pressed="true">query.sql</button>
           <button data-id="config">sqlc.yaml</button>
         </nav>
+        <div id="modes" hidden>
+          <div role="group" aria-label="Configuration editor">
+            <button id="visual" aria-pressed="true">
+              <svg viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 18h9m5 0h4"/><circle cx="9.5" cy="6" r="2.5"/><circle cx="14.5" cy="18" r="2.5"/></svg>
+              Visual
+            </button>
+            <button id="yaml" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="m7 6-5 6 5 6m10-12 5 6-5 6M14 4l-4 16"/></svg>
+              YAML
+            </button>
+          </div>
+          <span id="config-message" role="alert"></span>
+        </div>
+        <div id="settings" hidden></div>
         <div class="editor" id="input">
           <pre class="lines" aria-hidden="true"></pre>
           <pre id="highlight" aria-hidden="true"></pre>
