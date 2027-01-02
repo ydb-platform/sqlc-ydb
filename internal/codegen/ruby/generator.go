@@ -97,7 +97,8 @@ func validate(q model.AnalyzedQuery, name string, methods, rows map[string]bool)
 		return fmt.Errorf("reserved Ruby query name %q", name)
 	}
 	switch name {
-	case "const_added", "method_missing", "private_class_method", "raise", "singleton_method_added", "singleton_method_removed", "singleton_method_undefined":
+	case "const_added", "const_missing", "method_missing", "object_id", "private_class_method", "raise",
+		"singleton_method_added", "singleton_method_removed", "singleton_method_undefined":
 		return fmt.Errorf("reserved Ruby query name %q", name)
 	}
 	if err := register(methods, name); err != nil {
@@ -119,7 +120,9 @@ func validate(q model.AnalyzedQuery, name string, methods, rows map[string]bool)
 		for _, c := range q.ResultSets[0].Columns {
 			field := snake(c.Name)
 			switch field {
-			case "deconstruct", "deconstruct_keys", "each", "each_pair", "freeze", "hash", "initialize", "initialize_clone", "initialize_copy", "initialize_dup", "inspect", "length", "members", "size", "to_a", "to_h", "to_s", "values", "values_at":
+			case "clone", "deconstruct", "deconstruct_keys", "dig", "dup", "each", "each_pair", "filter", "freeze", "hash",
+				"initialize", "initialize_clone", "initialize_copy", "initialize_dup", "inspect", "length", "members",
+				"object_id", "select", "size", "to_a", "to_h", "to_s", "values", "values_at":
 				return fmt.Errorf("column %q: reserved Ruby Struct member %q", c.Name, field)
 			}
 			if err := validateField(fields, field, c.Type); err != nil {

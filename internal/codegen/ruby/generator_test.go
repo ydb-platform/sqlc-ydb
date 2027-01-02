@@ -51,7 +51,10 @@ VALUES ($itemId, $label, $payload, $active, $score, $count);
 SELECT * FROM items WHERE id = $itemId OR id = $itemId;
 
 -- name: ReadAll :many
-SELECT id FROM items;`)
+SELECT id FROM items;
+
+-- name: Dig :one
+SELECT id AS const_missing FROM items WHERE id = $objectId;`)
 	files, err := Generate(in, Options{})
 	require.NoError(t, err)
 	require.Len(t, files, 1)
@@ -60,6 +63,8 @@ SELECT id FROM items;`)
 		"def self.save_item(db, item_id, label, payload, active, score, count)",
 		"def self.get_item(db, item_id)",
 		"def self.read_all(db)",
+		"def self.dig(db, object_id)",
+		"DigRow = Struct.new(:const_missing)",
 		"GetItemRow = Struct.new(:id, :label, :payload, :active, :score, :count)",
 		"# @param payload [String, nil] YDB Optional<String>",
 		"#   @return [Boolean] YDB Bool",
@@ -89,9 +94,8 @@ func TestRejectUnsupportedQueries(t *testing.T) {
 		{"helper", "-- name: SqlcInt64 :one\nSELECT id FROM items;", "reserved Ruby query name"},
 		{"module method", "-- name: Raise :one\nSELECT id FROM items;", "reserved Ruby query name"},
 		{"constant callback", "-- name: ConstAdded :exec\nDELETE FROM items;\n-- name: Get :one\nSELECT id FROM items;", `reserved Ruby query name "const_added"`},
-		{"struct method", "-- name: Get :one\nSELECT id AS freeze FROM items;", "reserved Ruby Struct member"},
-		{"struct dup", "-- name: Get :one\nSELECT id AS initialize_dup FROM items;", `reserved Ruby Struct member "initialize_dup"`},
-		{"struct clone", "-- name: Get :one\nSELECT id AS initialize_clone FROM items;", `reserved Ruby Struct member "initialize_clone"`},
+		{"missing constant callback", "-- name: ConstMissing :exec\nDELETE FROM items;", `reserved Ruby query name "const_missing"`},
+		{"module identity", "-- name: ObjectId :one\nSELECT id FROM items;", `reserved Ruby query name "object_id"`},
 		{"db parameter", "-- name: Get :one\nSELECT id FROM items WHERE id = $db;", `parameter $db: Ruby name collision "db"`},
 		{"parameter collision", "-- name: Get :one\nSELECT id FROM items WHERE id = $item_id OR id = $itemId;", "Ruby name collision"},
 		{"field collision", "-- name: Get :one\nSELECT id AS item_id, count AS itemId FROM items;", "Ruby name collision"},
@@ -107,6 +111,17 @@ func TestRejectUnsupportedQueries(t *testing.T) {
 	}
 	_, err := Generate(&model.AnalysisResult{}, Options{Runtime: "ydb"})
 	require.ErrorContains(t, err, "use odbc")
+}
+
+func TestRejectReservedStructMembers(t *testing.T) {
+	for _, field := range []string{"clone", "dig", "dup", "filter", "freeze", "initialize_clone", "initialize_dup", "object_id", "select"} {
+		t.Run(field, func(t *testing.T) {
+			in := analyze(t, "-- name: Get :one\nSELECT id AS `"+field+"` FROM items;")
+			files, err := Generate(in, Options{})
+			require.ErrorContains(t, err, `reserved Ruby Struct member "`+field+`"`)
+			require.Empty(t, files)
+		})
+	}
 }
 
 func rubyExecutable(t *testing.T) string {

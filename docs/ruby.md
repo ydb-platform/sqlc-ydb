@@ -27,6 +27,6 @@ end
 
 Methods on `Queries` take a caller-owned `ODBC::Database` and one positional argument per distinct parameter in first-use order. Method names, argument names and row fields use snake_case. `:one` returns a frozen query-specific Struct or `nil` for no match and raises on a second row. `:many` returns an array of rows. `:exec` returns `nil`. Each call drops its statement even on failure. The caller manages transactions and retries. To share a transaction, disable autocommit, pass the same connection to each call and commit or roll back explicitly. Enabling autocommit commits pending writes.
 
-Rename queries that map to Ruby callbacks such as `const_added`. Use column aliases to avoid Struct methods such as `initialize_dup` and `initialize_clone`. Pass values containing NUL bytes as parameters because `ruby-odbc` cannot prepare SQL text containing NUL.
+Rename queries that map to Ruby callbacks such as `const_added` and `const_missing`. Use column aliases to avoid Struct methods such as `dup`, `clone` and `dig`. Both query names and row fields reserve `object_id`. For example, use `SELECT object_id AS item_id` to expose the value as `row.item_id`. Pass values containing NUL bytes as parameters because `ruby-odbc` cannot prepare SQL text containing NUL.
 
 `Int32` and `Int64` use range-checked Ruby integers, `Bool` uses `true` or `false`, and `Double` uses `Float`. `Utf8` uses UTF-8 strings and YDB `String` uses binary strings. Optional values accept and return `nil`. See [ODBC query limits](compatibility.md#odbc-queries).
