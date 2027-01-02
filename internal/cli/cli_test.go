@@ -299,15 +299,13 @@ func TestStaleOutputsAcrossLanguages(t *testing.T) {
 }
 
 func TestGenerationTargetErrors(t *testing.T) {
-	dir := t.TempDir()
-	cfg := filepath.Join(dir, "sqlc.yaml")
-	put(t, filepath.Join(dir, "schema.sql"), "CREATE TABLE authors (id Int64 NOT NULL, PRIMARY KEY(id));")
-	put(t, filepath.Join(dir, "queries.sql"), "-- name: Get :one\nSELECT id FROM authors;")
-	put(t, filepath.Join(dir, "count.sql"), "-- name: CountAll :one\nSELECT COUNT(*) AS n FROM authors;")
 	base := "- engine: ydb\n  schema: schema.sql\n  queries: queries.sql\n"
 	entry := base + "  gen:\n    haskell:\n      out: db\n"
 	ruby := base + "  gen:\n    ruby:\n      out: db\n"
 	r := base + "  gen:\n    r:\n      out: db\n"
+	erlang := base + "  gen:\n    erlang:\n      out: db\n"
+	elixir := base + "  gen:\n    elixir:\n      out: db\n"
+	lua := base + "  gen:\n    lua:\n      out: db\n"
 	for _, tc := range []struct{ name, entries, want string }{
 		{"missing generator", base, "generation requires a built-in generator"},
 		{"invalid module", entry + "      module: Main\n", "Haskell generation: invalid Haskell module"},
@@ -315,11 +313,22 @@ func TestGenerationTargetErrors(t *testing.T) {
 		{"unsupported R runtime", r + "      runtime: ydb\n", `unsupported r runtime "ydb"`},
 		{"unsupported Ruby result", strings.Replace(ruby, "queries.sql", "count.sql", 1), "Ruby generation: query \"CountAll\": column \"n\": unsupported Ruby ODBC type Uint64"},
 		{"unsupported R result", strings.Replace(r, "queries.sql", "count.sql", 1), "R generation: query \"CountAll\": column \"n\": unsupported R ODBC type Uint64"},
+		{"unsupported Erlang result", strings.Replace(erlang, "queries.sql", "count.sql", 1), "Erlang generation: query \"CountAll\": column \"n\": unsupported Erlang ODBC type Uint64"},
+		{"unsupported Elixir result", strings.Replace(elixir, "queries.sql", "count.sql", 1), "Elixir generation: query \"CountAll\": column \"n\": unsupported Elixir ODBC type Uint64"},
+		{"unsupported Lua result", strings.Replace(lua, "queries.sql", "count.sql", 1), "Lua generation: query \"CountAll\": column \"n\": unsupported Lua ODBC type Uint64"},
 		{"duplicate Ruby output", ruby + ruby, "multiple generators write"},
 		{"duplicate R output", r + r, "multiple generators write"},
+		{"duplicate Erlang output", erlang + erlang, "multiple generators write"},
+		{"duplicate Elixir output", elixir + elixir, "multiple generators write"},
+		{"duplicate Lua output", lua + lua, "multiple generators write"},
 		{"duplicate output", entry + entry, "multiple generators write"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			cfg := filepath.Join(dir, "sqlc.yaml")
+			put(t, filepath.Join(dir, "schema.sql"), "CREATE TABLE authors (id Int64 NOT NULL, PRIMARY KEY(id));")
+			put(t, filepath.Join(dir, "queries.sql"), "-- name: Get :one\nSELECT id FROM authors;")
+			put(t, filepath.Join(dir, "count.sql"), "-- name: CountAll :one\nSELECT COUNT(*) AS n FROM authors;")
 			put(t, cfg, "version: '2'\nsql:\n"+tc.entries)
 			code, _, stderr := invoke("generate", "-f", cfg)
 			require.Equal(t, 1, code, stderr)
