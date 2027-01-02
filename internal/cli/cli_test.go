@@ -83,11 +83,12 @@ func TestGenerateCompileDiff(t *testing.T) {
 	require.Equal(t, original, data, "regeneration not deterministic")
 }
 
-func TestErlangElixirLuaGenerate(t *testing.T) {
+func TestODBCGenerate(t *testing.T) {
 	for _, tc := range []struct{ language, filename string }{
 		{"erlang", "queries.erl"},
 		{"elixir", "queries.ex"},
 		{"lua", "queries.lua"},
+		{"c", "queries.h"},
 	} {
 		t.Run(tc.language, func(t *testing.T) {
 			dir := t.TempDir()
@@ -306,6 +307,7 @@ func TestGenerationTargetErrors(t *testing.T) {
 	erlang := base + "  gen:\n    erlang:\n      out: db\n"
 	elixir := base + "  gen:\n    elixir:\n      out: db\n"
 	lua := base + "  gen:\n    lua:\n      out: db\n"
+	c := base + "  gen:\n    c:\n      out: db\n"
 	for _, tc := range []struct{ name, entries, want string }{
 		{"missing generator", base, "generation requires a built-in generator"},
 		{"invalid module", entry + "      module: Main\n", "Haskell generation: invalid Haskell module"},
@@ -316,11 +318,13 @@ func TestGenerationTargetErrors(t *testing.T) {
 		{"unsupported Erlang result", strings.Replace(erlang, "queries.sql", "count.sql", 1), "Erlang generation: query \"CountAll\": column \"n\": unsupported Erlang ODBC type Uint64"},
 		{"unsupported Elixir result", strings.Replace(elixir, "queries.sql", "count.sql", 1), "Elixir generation: query \"CountAll\": column \"n\": unsupported Elixir ODBC type Uint64"},
 		{"unsupported Lua result", strings.Replace(lua, "queries.sql", "count.sql", 1), "Lua generation: query \"CountAll\": column \"n\": unsupported Lua ODBC type Uint64"},
+		{"unsupported C result", strings.Replace(c, "queries.sql", "count.sql", 1), "C generation: query \"CountAll\": column \"n\": unsupported C ODBC type Uint64"},
 		{"duplicate Ruby output", ruby + ruby, "multiple generators write"},
 		{"duplicate R output", r + r, "multiple generators write"},
 		{"duplicate Erlang output", erlang + erlang, "multiple generators write"},
 		{"duplicate Elixir output", elixir + elixir, "multiple generators write"},
 		{"duplicate Lua output", lua + lua, "multiple generators write"},
+		{"duplicate C output", c + c, "multiple generators write"},
 		{"duplicate output", entry + entry, "multiple generators write"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

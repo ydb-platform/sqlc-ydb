@@ -299,7 +299,7 @@ func TestRejectInvalidFunctionSignatureConfiguration(t *testing.T) {
 
 func TestAdditionalBuiltinTargets(t *testing.T) {
 	base := "version: '2'\nsql:\n- engine: ydb\n  schema: s.sql\n  queries: q.sql\n  gen:\n"
-	c, err := Parse([]byte(base + "    cpp:\n      out: cpp\n    csharp:\n      out: cs\n    java:\n      out: java\n    typescript:\n      out: js\n    rust:\n      out: rust\n    php:\n      out: php\n    haskell:\n      out: hs\n    ruby:\n      out: ruby\n    r:\n      out: r\n    erlang:\n      out: erl\n    elixir:\n      out: ex\n    lua:\n      out: lua\n"))
+	c, err := Parse([]byte(base + "    cpp:\n      out: cpp\n    csharp:\n      out: cs\n    java:\n      out: java\n    typescript:\n      out: js\n    rust:\n      out: rust\n    php:\n      out: php\n    haskell:\n      out: hs\n    ruby:\n      out: ruby\n    r:\n      out: r\n    erlang:\n      out: erl\n    elixir:\n      out: ex\n    lua:\n      out: lua\n    c:\n      out: c\n"))
 	require.NoError(t, err)
 	g := c.SQL[0].Gen
 	require.Equal(t, "db", g.CPP.Namespace)
@@ -319,11 +319,12 @@ func TestAdditionalBuiltinTargets(t *testing.T) {
 	require.Equal(t, "odbc", g.Erlang.Runtime)
 	require.Equal(t, "odbc", g.Elixir.Runtime)
 	require.Equal(t, "odbc", g.Lua.Runtime)
+	require.Equal(t, "odbc", g.C.Runtime)
 	for _, runtime := range []string{"adonet", "dapper"} {
 		_, err = Parse([]byte(base + "    csharp:\n      out: cs\n      runtime: " + runtime + "\n"))
 		require.NoError(t, err, "C# %s", runtime)
 	}
-	for _, target := range []string{"typescript", "rust", "php", "haskell", "ruby", "r", "erlang", "elixir", "lua"} {
+	for _, target := range []string{"typescript", "rust", "php", "haskell", "ruby", "r", "erlang", "elixir", "lua", "c"} {
 		for _, options := range []string{"{}", "{out: output, runtime: imaginary}"} {
 			_, err = Parse([]byte(base + "    " + target + ": " + options + "\n"))
 			assert.Error(t, err, "accepted invalid %s options: %s", target, options)

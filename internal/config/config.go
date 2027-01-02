@@ -210,6 +210,11 @@ type Lua struct {
 	Runtime string `yaml:"runtime"`
 }
 
+type C struct {
+	Out     string `yaml:"out"`
+	Runtime string `yaml:"runtime"`
+}
+
 type Gen struct {
 	Go         *Go         `yaml:"go"`
 	Python     *Python     `yaml:"python"`
@@ -226,6 +231,7 @@ type Gen struct {
 	Erlang     *Erlang     `yaml:"erlang"`
 	Elixir     *Elixir     `yaml:"elixir"`
 	Lua        *Lua        `yaml:"lua"`
+	C          *C          `yaml:"c"`
 }
 
 type FunctionArgument struct {
@@ -590,6 +596,16 @@ func Parse(data []byte) (*Config, error) {
 				return nil, fmt.Errorf("sql[%d].gen.lua.out is required", i)
 			}
 			resolved, err := resolveRuntime("lua", g.Runtime)
+			if err != nil {
+				return nil, fmt.Errorf("sql[%d]: %w", i, err)
+			}
+			g.Runtime = resolved
+		}
+		if g := s.Gen.C; g != nil {
+			if g.Out == "" {
+				return nil, fmt.Errorf("sql[%d].gen.c.out is required", i)
+			}
+			resolved, err := resolveRuntime("c", g.Runtime)
 			if err != nil {
 				return nil, fmt.Errorf("sql[%d]: %w", i, err)
 			}

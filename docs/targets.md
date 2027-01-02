@@ -132,6 +132,13 @@ Use `sqlc-ydb init --help` to list languages and their runtimes. For the options
 | `out` | string | Required | Output directory, relative to sqlc.yaml. |
 | `runtime` | enum | `odbc` | SDK or framework used by the generated helpers. Values: `odbc`. |
 
+### gen.c
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `out` | string | Required | Output directory, relative to sqlc.yaml. |
+| `runtime` | enum | `odbc` | SDK or framework used by the generated helpers. Values: `odbc`. |
+
 <!-- END GENERATED GENERATOR OPTIONS -->
 
 ## Runtime contracts
@@ -164,6 +171,7 @@ Use `sqlc-ydb init --help` to list languages and their runtimes. For the options
 | [Erlang](beam.md#erlang) | `gen.erlang.runtime: odbc` | `queries.erl` with typespecs and map rows on an erlang_otp_odbc connection |
 | [Elixir](beam.md#elixir) | `gen.elixir.runtime: odbc` | `queries.ex` with typespecs and map rows on an erlang_otp_odbc connection |
 | [Lua](lua.md) | `gen.lua.runtime: odbc` | `queries.lua` with typed positional bindings and table rows on a Lua-ODBC connection |
+| [C](c.md) | `gen.c.runtime: odbc` | `queries.h` with C11 functions and typed row callbacks on a borrowed `SQLHDBC` |
 | Kotlin Query SDK | `gen.kotlin.runtime: ydb` | data classes and `Queries(SessionRetryContext)` or `Queries(QueryTransaction)` |
 | Kotlin JDBC | `gen.kotlin.runtime: jdbc` | typed query methods on a borrowed `Connection` |
 | Kotlin Exposed | `gen.kotlin.runtime: exposed` | typed SQL methods on a borrowed `JdbcTransaction` |

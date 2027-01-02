@@ -82,6 +82,7 @@ func Generators() []Generator {
 		generator("erlang", "runtime", "odbc", []string{"odbc"}, false, out),
 		generator("elixir", "runtime", "odbc", []string{"odbc"}, false, out),
 		generator("lua", "runtime", "odbc", []string{"odbc"}, false, out),
+		generator("c", "runtime", "odbc", []string{"odbc"}, false, out),
 	}
 }
 

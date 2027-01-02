@@ -31,3 +31,6 @@ sql:
       lua:
         out: lua
         runtime: odbc
+      c:
+        out: c
+        runtime: odbc

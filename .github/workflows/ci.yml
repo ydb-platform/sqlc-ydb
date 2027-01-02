@@ -286,11 +286,12 @@ jobs:
           SQLC_YDB_ESCRIPT: escript
           SQLC_YDB_ELIXIR: elixir
           SQLC_YDB_LUA: /usr/bin/lua5.3
+          SQLC_YDB_CC: gcc
           ODBC_CONNECTION_STRING: Driver=YDB;Endpoint=grpc://localhost:2136;Database=/local;AuthMode=Anonymous
         run: |
           bash .github/scripts/install-odbc "$RUNNER_TEMP/odbc"
           export ERL_AFLAGS="-pa $RUNNER_TEMP/odbc/ebin"
-          go test -p 1 -count=1 ./internal/codegen/{haskell,ruby,r,beam,lua}
+          go test -p 1 -count=1 ./internal/codegen/{haskell,ruby,r,beam,lua,c}
           go test -p 1 -count=1 -timeout=180s -covermode=atomic -coverpkg=./... -coverprofile=coverage-odbc-live.out ./internal/endtoend -run '^TestLiveYDBODBC$' -v
       - name: Save integration coverage reports
         uses: actions/upload-artifact@v4

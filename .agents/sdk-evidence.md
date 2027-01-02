@@ -4,6 +4,12 @@ This maintainer reference records API snapshots and non-obvious SDK behavior use
 
 Language-level generated API, value mappings and ownership contracts remain in the public guides under `docs/`. C++ build details are in [C++ development](cpp-development.md), and additional C# source evidence is in [C# SDK evidence](csharp-sdk-evidence.md).
 
+## C via ODBC (2027-01-02)
+
+The [C example](../tests/examples/c/main.c) uses GCC 13, unixODBC 2.3.12 and YDB ODBC 3.31.0 on Ubuntu 24.04 amd64 with local-ydb 26.3.1.8. The driver [reads explicit byte lengths](https://github.com/ydb-platform/ydb-cpp-sdk/blob/v3.31.0/odbc/src/utils/convert.cpp#L85-L108) for SQL_C_CHAR and SQL_C_BINARY parameters. For both Utf8 and String a [binary result buffer](https://github.com/ydb-platform/ydb-cpp-sdk/blob/v3.31.0/odbc/src/utils/convert.cpp#L1297-L1304) preserves the raw bytes. A [zero-length read](https://github.com/ydb-platform/ydb-cpp-sdk/blob/v3.31.0/odbc/src/utils/convert.cpp#L408-L438) reports the remaining length and leaves nonempty data available. The [statement](https://github.com/ydb-platform/ydb-cpp-sdk/blob/v3.31.0/odbc/src/statement.cpp#L658-L669) marks a successful empty read as complete.
+
+[Statement execution](https://github.com/ydb-platform/ydb-cpp-sdk/blob/v3.31.0/odbc/src/statement.cpp#L391-L440) can return SQL_NO_DATA for successful DML affecting no rows and SQL_SUCCESS_WITH_INFO for a truncated result. The C generator accepts SQL_NO_DATA for `:exec` and rejects execution warnings before fetching any rows.
+
 ## Erlang, Elixir and Lua via ODBC (2027-01-02)
 
 On Ubuntu 24.04 amd64 with YDB ODBC 3.31.0 and local-ydb 26.3.1.8, the [bundled OTP 25 ODBC port](https://github.com/erlang/otp/blob/OTP-25.3.2.8/lib/odbc/c_src/odbcserver.c#L2464-L2474) returned empty lists for non-empty Utf8 and String results. It binds a one-byte buffer for zero-width metadata. [erlang_otp_odbc 2.18.0](https://hex.pm/packages/erlang_otp_odbc/2.18.0) uses chunked SQLGetData in `c_src/odbcserver.c` and supports `sql_longvarbinary` in `src/odbc.erl`. The clients check the loaded application version before calling it. With binary strings enabled, BIGINT results are decimal binaries. There is no BIGINT input bind. The [Erlang](../tests/examples/erlang/main.escript) and [Elixir](../tests/examples/elixir/main.exs) tests verify decimal Int64 bytes and length-delimited Utf8 and String bindings through the generated YQL casts, including embedded NUL, empty binaries and NULL.

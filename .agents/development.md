@@ -53,7 +53,7 @@ Expand long batch type and value expressions by their structure: one field or ma
 
 PHP CI installs the pinned gRPC 1.83.1 binary package with [`.github/scripts/install-php-grpc`](../.github/scripts/install-php-grpc). It downloads the PHP 8.2 package from the Ondřej Surý Ubuntu PPA, verifies its pinned SHA-256 and extracts `grpc.so` without requiring PHP packages in APT. It verifies the binary loads in PHP before installing it into PHP's extension directory, then enables it and checks the loaded version. Both PHP jobs use Ubuntu 24.04 amd64. Installation has a five-minute timeout and never falls back to compilation. Package updates require updating the revision and checksum in the script together and running the PHP checks and live smoke tests.
 
-Generator tests compile generated Go against the selected SDK in a temporary module and execute generated code using mock adapters. Python 3.9 or newer must be available as `python3` for the Python generator's execution tests. Java 17+ (`javac` and `java`), a C++20 compiler, Node.js 22, Rust 1.95, and PHP 8.2 are used for exact SQL literal round-trip checks. A normal generator build needs only Go.
+Generator tests compile generated Go against the selected SDK in a temporary module and execute generated code using mock adapters. Python 3.9 or newer must be available as `python3` for the Python generator's execution tests. Java 17+ (`javac` and `java`), a C11 compiler, a C++20 compiler, Node.js 22, Rust 1.95, and PHP 8.2 are used for exact SQL literal round-trip checks. A normal generator build needs only Go.
 
 Published SDK checks are opt-in locally and enabled in CI:
 
@@ -181,10 +181,11 @@ beam_dir=$(mktemp -d)/odbc
 bash .github/scripts/install-odbc "$beam_dir"
 export ERL_AFLAGS="-pa $beam_dir/ebin"
 export SQLC_YDB_ESCRIPT=escript SQLC_YDB_ELIXIR=elixir SQLC_YDB_LUA=/usr/bin/lua5.3
+export SQLC_YDB_CC=gcc
 export SQLC_YDB_HASKELL_RUNGHC=/usr/bin/runghc
 export SQLC_YDB_RUBY=/usr/bin/ruby
 export SQLC_YDB_RSCRIPT=/usr/bin/Rscript
-go test -p 1 -count=1 ./internal/codegen/{haskell,ruby,r,beam,lua}
+go test -p 1 -count=1 ./internal/codegen/{haskell,ruby,r,beam,lua,c}
 ODBC_CONNECTION_STRING='Driver=YDB;Endpoint=grpc://localhost:2136;Database=/local;AuthMode=Anonymous' \
   go test -p 1 -count=1 -timeout=180s ./internal/endtoend -run '^TestLiveYDBODBC$' -v
 ```
