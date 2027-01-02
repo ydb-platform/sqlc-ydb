@@ -14,12 +14,14 @@ import (
 	"strings"
 
 	"github.com/ydb-platform/sqlc-ydb/internal/analyzer"
+	"github.com/ydb-platform/sqlc-ydb/internal/codegen/beam"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/cpp"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/csharp"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/golang"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/haskell"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/java"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/kotlin"
+	"github.com/ydb-platform/sqlc-ydb/internal/codegen/lua"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/php"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/python"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/r"
@@ -373,7 +375,8 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 		}
 		if s.Gen.Go == nil && s.Gen.Python == nil && s.Gen.CPP == nil && s.Gen.CSharp == nil &&
 			s.Gen.Java == nil && s.Gen.Kotlin == nil && s.Gen.TypeScript == nil && s.Gen.Rust == nil &&
-			s.Gen.PHP == nil && s.Gen.Haskell == nil && s.Gen.Ruby == nil && s.Gen.R == nil {
+			s.Gen.PHP == nil && s.Gen.Haskell == nil && s.Gen.Ruby == nil && s.Gen.R == nil &&
+			s.Gen.Erlang == nil && s.Gen.Elixir == nil && s.Gen.Lua == nil {
 			return nil, errors.New("generation requires a built-in generator in gen")
 		}
 		add := func(dir string, files []model.File) error {
@@ -500,6 +503,33 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 			files, err := r.Generate(result, r.Options{Runtime: g.Runtime})
 			if err != nil {
 				return nil, fmt.Errorf("R generation: %w", err)
+			}
+			if err := add(g.Out, files); err != nil {
+				return nil, err
+			}
+		}
+		if g := s.Gen.Erlang; g != nil {
+			files, err := beam.GenerateErlang(result, beam.Options{Runtime: g.Runtime})
+			if err != nil {
+				return nil, fmt.Errorf("Erlang generation: %w", err)
+			}
+			if err := add(g.Out, files); err != nil {
+				return nil, err
+			}
+		}
+		if g := s.Gen.Elixir; g != nil {
+			files, err := beam.GenerateElixir(result, beam.Options{Runtime: g.Runtime})
+			if err != nil {
+				return nil, fmt.Errorf("Elixir generation: %w", err)
+			}
+			if err := add(g.Out, files); err != nil {
+				return nil, err
+			}
+		}
+		if g := s.Gen.Lua; g != nil {
+			files, err := lua.Generate(result, lua.Options{Runtime: g.Runtime})
+			if err != nil {
+				return nil, fmt.Errorf("Lua generation: %w", err)
 			}
 			if err := add(g.Out, files); err != nil {
 				return nil, err

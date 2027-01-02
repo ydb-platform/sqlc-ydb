@@ -7,6 +7,7 @@ if [[ "$ID" != ubuntu || "$VERSION_ID" != 24.04 || "$(dpkg --print-architecture)
   exit 1
 fi
 
+beam_dir=${1:?pass an empty output directory for the BEAM odbc application}
 download_dir=$(mktemp -d)
 trap 'rm -rf "$download_dir"' EXIT
 
@@ -16,12 +17,15 @@ download() {
 
 ydb_odbc_package=ydb-odbc_3.31.0_amd64.deb
 ruby_odbc_gem=ruby-odbc-0.999993.gem
+lua_rock=odbc-0.3.1-1.src.rock
 # hdbc/hdbc-odbc#54 fixes one-byte text results with zero-width VARCHAR metadata.
 hdbc_odbc_commit=5b3c81455dd30ad6e79875e8ac3dd4f5c599977d
 download "https://github.com/ydb-platform/ydb-cpp-sdk/releases/download/v3.31.0/$ydb_odbc_package" "$ydb_odbc_package"
 download "https://codeload.github.com/hdbc/hdbc-odbc/tar.gz/$hdbc_odbc_commit" hdbc-odbc.tar.gz
 download "https://rubygems.org/gems/$ruby_odbc_gem" "$ruby_odbc_gem"
 download "https://codeload.github.com/cran/odbc/tar.gz/refs/tags/1.7.2" r-odbc.tar.gz
+download "https://repo.hex.pm/tarballs/erlang_otp_odbc-2.18.0.tar" beam-odbc.tar
+download "https://luarocks.org/manifests/moteus/$lua_rock" "$lua_rock"
 (
   cd "$download_dir"
   sha256sum --check --strict <<EOF
@@ -29,6 +33,8 @@ download "https://codeload.github.com/cran/odbc/tar.gz/refs/tags/1.7.2" r-odbc.t
 425168bd6db6050efcb2ce6c0e7b30bbe5c153efca8033d2de08020a8a71c071  hdbc-odbc.tar.gz
 ebf2997bd1ac6e06c30248c0f055c2ec4e93b6885bf8610968363215525b649c  $ruby_odbc_gem
 bd3cc894527348dbfb01f278339e93f88708c8636acbb56e2140c94490e201d9  r-odbc.tar.gz
+a626f6d73d10c8803e968a19af8ab52f6b3d6baae4d5e35a94df79213f181a83  beam-odbc.tar
+f64839e0966e0d426a0aa4dbdd2eed7d3de67d1cea03ddb3884a91b75bce8378  $lua_rock
 EOF
 )
 
@@ -37,6 +43,7 @@ chmod a+x "$download_dir"
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   ghc libghc-concurrent-extra-dev libghc-hdbc-dev unixodbc-dev \
+  lua5.3 liblua5.3-dev luarocks unzip \
   build-essential pkg-config ruby ruby-dev r-base-core r-cran-dbi r-cran-bit64 \
   r-cran-blob r-cran-cli r-cran-hms r-cran-lifecycle r-cran-rcpp r-cran-rlang r-cran-vctrs \
   "$download_dir/$ydb_odbc_package"
@@ -45,6 +52,15 @@ sudo /usr/bin/gem install --local --no-document "$download_dir/$ruby_odbc_gem"
 mkdir "$download_dir/r-odbc"
 tar -xzf "$download_dir/r-odbc.tar.gz" -C "$download_dir/r-odbc" --strip-components=1
 sudo env MAKEFLAGS=-j2 /usr/bin/R CMD INSTALL "$download_dir/r-odbc"
+
+sudo /usr/bin/luarocks --lua-version=5.3 install "$download_dir/$lua_rock"
+
+mkdir -p "$beam_dir/ebin"
+tar -xf "$download_dir/beam-odbc.tar" -C "$download_dir" contents.tar.gz
+tar -xzf "$download_dir/contents.tar.gz" -C "$beam_dir"
+make -C "$beam_dir/c_src"
+erlc -I "$beam_dir/include" -o "$beam_dir/ebin" "$beam_dir"/src/*.erl
+cp "$beam_dir/src/odbc.app.src" "$beam_dir/ebin/odbc.app"
 
 mkdir "$download_dir/hdbc-odbc"
 tar -xzf "$download_dir/hdbc-odbc.tar.gz" -C "$download_dir/hdbc-odbc" --strip-components=1

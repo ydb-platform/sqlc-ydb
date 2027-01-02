@@ -195,6 +195,21 @@ type R struct {
 	Runtime string `yaml:"runtime"`
 }
 
+type Erlang struct {
+	Out     string `yaml:"out"`
+	Runtime string `yaml:"runtime"`
+}
+
+type Elixir struct {
+	Out     string `yaml:"out"`
+	Runtime string `yaml:"runtime"`
+}
+
+type Lua struct {
+	Out     string `yaml:"out"`
+	Runtime string `yaml:"runtime"`
+}
+
 type Gen struct {
 	Go         *Go         `yaml:"go"`
 	Python     *Python     `yaml:"python"`
@@ -208,6 +223,9 @@ type Gen struct {
 	Haskell    *Haskell    `yaml:"haskell"`
 	Ruby       *Ruby       `yaml:"ruby"`
 	R          *R          `yaml:"r"`
+	Erlang     *Erlang     `yaml:"erlang"`
+	Elixir     *Elixir     `yaml:"elixir"`
+	Lua        *Lua        `yaml:"lua"`
 }
 
 type FunctionArgument struct {
@@ -542,6 +560,36 @@ func Parse(data []byte) (*Config, error) {
 				return nil, fmt.Errorf("sql[%d].gen.r.out is required", i)
 			}
 			resolved, err := resolveRuntime("r", g.Runtime)
+			if err != nil {
+				return nil, fmt.Errorf("sql[%d]: %w", i, err)
+			}
+			g.Runtime = resolved
+		}
+		if g := s.Gen.Erlang; g != nil {
+			if g.Out == "" {
+				return nil, fmt.Errorf("sql[%d].gen.erlang.out is required", i)
+			}
+			resolved, err := resolveRuntime("erlang", g.Runtime)
+			if err != nil {
+				return nil, fmt.Errorf("sql[%d]: %w", i, err)
+			}
+			g.Runtime = resolved
+		}
+		if g := s.Gen.Elixir; g != nil {
+			if g.Out == "" {
+				return nil, fmt.Errorf("sql[%d].gen.elixir.out is required", i)
+			}
+			resolved, err := resolveRuntime("elixir", g.Runtime)
+			if err != nil {
+				return nil, fmt.Errorf("sql[%d]: %w", i, err)
+			}
+			g.Runtime = resolved
+		}
+		if g := s.Gen.Lua; g != nil {
+			if g.Out == "" {
+				return nil, fmt.Errorf("sql[%d].gen.lua.out is required", i)
+			}
+			resolved, err := resolveRuntime("lua", g.Runtime)
 			if err != nil {
 				return nil, fmt.Errorf("sql[%d]: %w", i, err)
 			}

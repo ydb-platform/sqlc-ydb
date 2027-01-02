@@ -11,3 +11,9 @@ sql:
         out: ruby
       r:
         out: r
+      erlang:
+        out: erlang
+      elixir:
+        out: elixir
+      lua:
+        out: lua
