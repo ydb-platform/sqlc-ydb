@@ -17,3 +17,5 @@ sql:
         out: elixir
       lua:
         out: lua
+      c:
+        out: c

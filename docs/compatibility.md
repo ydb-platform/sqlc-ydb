@@ -13,10 +13,11 @@ Compatibility is tracked by individual CLI, configuration and generated API cont
 - `gen.haskell` uses `runtime: odbc` with the [required HDBC-odbc build](haskell.md#dependencies).
 - `gen.ruby` and `gen.r` use `runtime: odbc` with [ruby-odbc](ruby.md) and [DBI/odbc](r.md), respectively.
 - `gen.erlang`, `gen.elixir` and `gen.lua` use `runtime: odbc` with [erlang_otp_odbc](beam.md) or [Lua-ODBC](lua.md).
+- `gen.c` uses `runtime: odbc` with the [C ODBC API](c.md).
 
 ## ODBC queries
 
-Haskell, Ruby, R, Erlang, Elixir and Lua support `:one`, `:many` and `:exec` with one data statement, explicit columns or wildcards, and the types `Int32`, `Int64`, `Bool`, `Double`, `Utf8`, `String` and one optional layer. Other types, including `Uint64` from `COUNT(*)`, and `sqlc.embed` fail generation. See the [shared example](../examples/odbc).
+Haskell, Ruby, R, Erlang, Elixir, Lua and C support `:one`, `:many` and `:exec` with one data statement, explicit columns or wildcards, and the types `Int32`, `Int64`, `Bool`, `Double`, `Utf8`, `String` and one optional layer. Other types, including `Uint64` from `COUNT(*)`, and `sqlc.embed` fail generation. See the [shared example](../examples/odbc).
 
 Use inferred parameter types or [configured parameter types](#configured-parameter-types) instead of `DECLARE`. Each distinct parameter gets a typed positional marker before the query, so repeated references and lambda captures use one argument. For N parameters, the driver reserves `$p1` through `$pN`. Rename any conflicting parameter, local binding or lambda argument. Avoid other numbered names such as `$p9` for local bindings and lambda arguments when using backticks in a binding list. YDB ODBC 3.31.0 can mistake a bare reference to such a name for another parameter.
 

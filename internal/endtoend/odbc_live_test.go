@@ -46,4 +46,21 @@ func TestLiveYDBODBC(t *testing.T) {
 			require.NoError(t, err, "%s", log)
 		})
 	}
+
+	t.Run("C", func(t *testing.T) {
+		cc := os.Getenv("SQLC_YDB_CC")
+		if cc == "" {
+			t.Skip("set SQLC_YDB_CC to run the C example")
+		}
+		binary := filepath.Join(dir, "odbc-c")
+		cmd := exec.Command(cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-I"+filepath.Join(dir, "c"),
+			"tests/examples/c/main.c", "tests/examples/c/failures.c", "-lodbc", "-o", binary)
+		cmd.Dir = "../.."
+		log, err := cmd.CombinedOutput()
+		require.NoError(t, err, "%s", log)
+
+		schema := mustRead(t, filepath.Join(dir, "schema.sql"))
+		log, err = exec.Command(binary, string(schema)).CombinedOutput()
+		require.NoError(t, err, "%s", log)
+	})
 }

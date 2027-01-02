@@ -17,6 +17,7 @@ import (
 
 	"github.com/ydb-platform/sqlc-ydb/internal/analyzer"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/beam"
+	codegenc "github.com/ydb-platform/sqlc-ydb/internal/codegen/c"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/cpp"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/csharp"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/golang"
@@ -453,7 +454,7 @@ func generateFiles(s config.SQL, result *model.AnalysisResult) ([]model.File, er
 	if s.Gen.Go == nil && s.Gen.Python == nil && s.Gen.CPP == nil && s.Gen.CSharp == nil &&
 		s.Gen.Java == nil && s.Gen.Kotlin == nil && s.Gen.TypeScript == nil && s.Gen.Rust == nil &&
 		s.Gen.PHP == nil && s.Gen.Haskell == nil && s.Gen.Ruby == nil && s.Gen.R == nil &&
-		s.Gen.Erlang == nil && s.Gen.Elixir == nil && s.Gen.Lua == nil {
+		s.Gen.Erlang == nil && s.Gen.Elixir == nil && s.Gen.Lua == nil && s.Gen.C == nil {
 		return nil, errors.New("generation requires a built-in generator in gen")
 	}
 	var outputs []model.File
@@ -557,6 +558,12 @@ func generateFiles(s config.SQL, result *model.AnalysisResult) ([]model.File, er
 	if g := s.Gen.Lua; g != nil {
 		files, err := lua.Generate(result, lua.Options{Runtime: g.Runtime})
 		if err := add(g.Out, "Lua", files, err); err != nil {
+			return nil, err
+		}
+	}
+	if g := s.Gen.C; g != nil {
+		files, err := codegenc.Generate(result, codegenc.Options{Runtime: g.Runtime})
+		if err := add(g.Out, "C", files, err); err != nil {
 			return nil, err
 		}
 	}

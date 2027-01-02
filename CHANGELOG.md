@@ -8,6 +8,7 @@
 - Generate [Ruby](docs/ruby.md) methods and [R](docs/r.md) functions for YDB via ODBC.
 - Generate [Haskell](docs/haskell.md) query functions and row records for the YDB ODBC driver via HDBC-odbc.
 - Generate [Erlang and Elixir](docs/beam.md) and [Lua](docs/lua.md) query functions for the YDB ODBC driver.
+- Generate [C11](docs/c.md) query functions and typed row callbacks for the YDB ODBC driver.
 - Accept non-nullable `Int64` and `BigInt` parameters and expressions in [LIMIT and OFFSET](docs/compatibility.md) on YDB versions that support them.
 
 ### Fixed
