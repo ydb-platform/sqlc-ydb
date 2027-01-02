@@ -177,6 +177,10 @@ func (in input) generate() ([]file, error) {
 		if !filepath.IsLocal(f.Name) || strings.ContainsAny(name, "\\:\x00") {
 			return nil, fmt.Errorf("playground requires portable relative output paths, got %q", name)
 		}
+		root, _, _ := strings.Cut(name, "/")
+		if root == "schema.sql" || root == "query.sql" || root == "sqlc.yaml" {
+			return nil, fmt.Errorf("output path %q conflicts with input file %s", name, root)
+		}
 		out = append(out, file{name, string(f.Content)})
 	}
 	return out, nil

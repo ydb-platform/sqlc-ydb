@@ -118,7 +118,9 @@ export function targetSettings(target, title, change) {
     const value = values[name];
     const update = next => change(language, name, next);
     if (type === "map" || type === "list") {
-      advanced.push(collection(option, value, update));
+      advanced.push(target.yamlOnly?.includes(name)
+        ? element("small", "Edit " + name + " in YAML to preserve comments.")
+        : collection(option, value, update));
       continue;
     }
     const label = element("label");

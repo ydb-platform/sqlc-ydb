@@ -43,9 +43,27 @@ def check_navigation(page, edit_again):
     assert ("package: second" if edit_again else "package: first") in config.input_value()
 
 
+def check_invalid_draft(page):
+    page.goto(sys.argv[1])
+    expect(page.locator("#status")).to_contain_text("Generated")
+    page.locator("[data-id=config]").click()
+    out = page.locator("[name=out]")
+    out.fill("")
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.locator("#yaml").click()
+    expect(out).to_have_value("")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("#language").select_option("python")
+    expect(page.locator("#settings legend")).to_have_text("Python")
+    page.locator("#language").select_option("custom")
+    expect(page.locator("#settings legend")).to_have_text("Go")
+    expect(out).to_have_value("db")
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel="chrome")
     page = browser.new_page()
     check_navigation(page, edit_again=False)
     check_navigation(page, edit_again=True)
+    check_invalid_draft(page)
     browser.close()

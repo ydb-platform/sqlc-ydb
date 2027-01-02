@@ -6,9 +6,11 @@ const code = byId("code"), highlight = byId("highlight"), status = byId("status"
 const labels = {
   go: "Go", python: "Python", cpp: "C++", csharp: "C#", java: "Java", kotlin: "Kotlin",
   typescript: "TypeScript", rust: "Rust", php: "PHP", haskell: "Haskell", ruby: "Ruby", r: "R",
+  erlang: "Erlang", elixir: "Elixir", lua: "Lua",
   ydb: "YDB SDK", dbapi: "DB-API", sqlalchemy: "SQLAlchemy", adonet: "ADO.NET",
   dapper: "Dapper", jdbc: "JDBC", jooq: "jOOQ", exposed: "Exposed",
   "haskell/odbc": "HDBC-odbc", "ruby/odbc": "ruby-odbc", "r/odbc": "DBI and odbc",
+  "erlang/odbc": "erlang_otp_odbc", "elixir/odbc": "erlang_otp_odbc", "lua/odbc": "Lua-ODBC",
 };
 const settings = byId("settings"), modes = byId("modes"), message = byId("config-message");
 let editor = byId("query");
@@ -47,7 +49,7 @@ language.onchange = () => {
   runtime.onchange();
 };
 runtime.onchange = async () => {
-  if (draft && !await syncConfig()) {
+  if (draft && !await syncConfig({leaving: true})) {
     if (draft) useCustomConfig();
     return;
   }
@@ -105,10 +107,15 @@ function renderInput() {
   cursor();
 }
 
-function syncConfig() {
+function syncConfig({leaving = false} = {}) {
   const invalid = settings.querySelector("input:invalid");
   if (invalid) {
     message.textContent = invalid.name + " — " + invalid.validationMessage;
+    if (leaving && window.confirm(message.textContent + "\nDiscard unsaved form edits?")) {
+      draft = undefined;
+      changed(0);
+      return true;
+    }
     return false;
   }
   return draft.pending ??= saveConfig(draft);
@@ -165,7 +172,7 @@ async function showEditor() {
 
 for (const mode of modes.querySelectorAll("button")) {
   mode.onclick = async () => {
-    if (mode.ariaPressed === "true" || (draft && !await syncConfig())) return;
+    if (mode.ariaPressed === "true" || (draft && !await syncConfig({leaving: true}))) return;
     byId("visual").ariaPressed = String(mode.id === "visual");
     byId("yaml").ariaPressed = String(mode.id === "yaml");
     showEditor();
@@ -176,7 +183,7 @@ for (const mode of modes.querySelectorAll("button")) {
 for (const tab of document.querySelectorAll("[data-id]")) {
   const field = byId(tab.dataset.id);
   tab.onclick = async () => {
-    if (editor === field || (draft && !await syncConfig())) return;
+    if (editor === field || (draft && !await syncConfig({leaving: true}))) return;
     document.querySelector("[data-id][aria-pressed=true]").ariaPressed = "false";
     tab.ariaPressed = "true";
     editor.hidden = true;

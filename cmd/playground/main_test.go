@@ -128,6 +128,8 @@ sql:
 		{"schema path", playgroundQuery, strings.Replace(valid, "schema.sql", "../schema.sql", 1), "schema: schema.sql"},
 		{"database", playgroundQuery, valid + "    database: {uri: 'grpc://localhost:2136/db'}", "offline"},
 		{"output path", playgroundQuery, strings.Replace(valid, "out: db", "out: ../db", 1), "relative output"},
+		{"input as directory", playgroundQuery, strings.Replace(valid, "out: db", "out: schema.sql/generated", 1), "schema.sql"},
+		{"config as directory", playgroundQuery, strings.Replace(valid, "out: db", "out: sqlc.yaml, package: db", 1), "sqlc.yaml"},
 		{"file as directory", playgroundQuery, valid + "      python: {out: db/models.go/nested}\n", "output path conflict"},
 		{"directory as file", playgroundQuery, strings.Replace(valid, "out: db", "out: py/models.py/sub", 1) + "      python: {out: py}\n", "output path conflict"},
 		{"Windows path", playgroundQuery, strings.Replace(valid, "out: db", `out: 'C:\app\src', package: db`, 1), "relative output"},

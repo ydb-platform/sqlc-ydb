@@ -21,6 +21,7 @@ type target struct {
 	Language string          `json:"language"`
 	Options  []config.Option `json:"options"`
 	Values   map[string]any  `json:"values"`
+	YAMLOnly []string        `json:"yamlOnly,omitempty"`
 }
 
 func editConfig(w http.ResponseWriter, r *http.Request) {
@@ -87,8 +88,10 @@ func (edit configEdit) apply() (any, error) {
 				return nil, err
 			}
 			for name := range t.Values {
-				if lookup(settings, name) == nil {
+				if node := lookup(settings, name); node == nil {
 					delete(t.Values, name)
+				} else if slices.ContainsFunc(node.Content, hasComments) {
+					t.YAMLOnly = append(t.YAMLOnly, name)
 				}
 			}
 			targets = append(targets, t)
@@ -105,6 +108,9 @@ func (edit configEdit) apply() (any, error) {
 			if node == nil {
 				node = &yaml.Node{}
 				settings.Content = append(settings.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: option.Name}, node)
+			}
+			if slices.ContainsFunc(node.Content, hasComments) {
+				return nil, fmt.Errorf("use YAML mode to edit gen.%s.%s with nested comments", language, option.Name)
 			}
 			// Edit the original YAML tree so comments and non-generator sections survive.
 			old := *node
@@ -127,6 +133,11 @@ func (edit configEdit) apply() (any, error) {
 		return nil, err
 	}
 	return buf.String(), nil
+}
+
+func hasComments(node *yaml.Node) bool {
+	return node.HeadComment != "" || node.LineComment != "" || node.FootComment != "" ||
+		slices.ContainsFunc(node.Content, hasComments)
 }
 
 func hasReferences(node *yaml.Node) bool {

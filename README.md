@@ -79,7 +79,7 @@ Run the playground from the repository root with Go 1.26 and open [http://127.0.
 go run ./cmd/playground
 ```
 
-Edit `schema.sql` and `query.sql`, then switch languages and frameworks to compare the generated files. Each preset loads the corresponding `sqlc-ydb init` configuration. On the `sqlc.yaml` tab, choose **Visual** for the selected generators’ options or **YAML** to edit the full configuration, including multiple languages under `gen`. Use **YAML** for generators with anchors, aliases or merge keys. **Docs** opens the [generator reference](docs/targets.md) on GitHub. Select **Custom config** to return to your edited YAML after trying another preset.
+Edit `schema.sql` and `query.sql`, then switch languages and frameworks to compare the generated files. Each preset loads the corresponding `sqlc-ydb init` configuration. On the `sqlc.yaml` tab, choose **Visual** for the selected generators’ options or **YAML** to edit the full configuration, including multiple languages under `gen`. Use **YAML** for generators with anchors, aliases or merge keys and for `rename` or `overrides` entries with comments. **Docs** opens the [generator reference](docs/targets.md) on GitHub. Select **Custom config** to return to your edited YAML after trying another preset.
 
 The playground runs the built-in generator offline in memory. It accepts one SQL query set with the two filenames above, relative output paths using `/` and no database connection settings. The JSON request limit is 256 KiB. **Copy link** includes all three inputs in the URL fragment. Share it only with people who should see the inputs and can reach a playground server.
 

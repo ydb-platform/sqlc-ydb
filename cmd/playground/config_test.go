@@ -116,6 +116,42 @@ sql: # root comment
 	require.True(t, sql.Gen.Python.EmitAsyncQuerier)
 }
 
+func TestCommentedCollectionsStayInYAML(t *testing.T) {
+	const input = `version: "2"
+sql:
+  - engine: ydb
+    schema: schema.sql
+    queries: query.sql
+    gen:
+      go:
+        out: db
+        rename:
+          id: AuthorID # keep the public name
+        overrides:
+          - db_type: Utf8
+            go_type: string # keep the binding
+`
+	server := handler("")
+	edit := configEdit{Config: input, Changes: map[string]map[string]any{"go": {"rename": map[string]string{"id": "NewID"}}}}
+	recorder := post(t, server, "/api/config", edit)
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+	require.Contains(t, recorder.Body.String(), "use YAML mode")
+
+	recorder = post(t, server, "/api/config", configEdit{Config: input})
+	require.Equal(t, http.StatusOK, recorder.Code)
+	var targets []target
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &targets))
+	require.Len(t, targets, 1)
+	require.ElementsMatch(t, []string{"rename", "overrides"}, targets[0].YAMLOnly)
+
+	edit.Changes["go"] = map[string]any{"out": "client"}
+	recorder = post(t, server, "/api/config", edit)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	require.Contains(t, recorder.Body.String(), "out: client")
+	require.Contains(t, recorder.Body.String(), "id: AuthorID # keep the public name")
+	require.Contains(t, recorder.Body.String(), "go_type: string # keep the binding")
+}
+
 func TestEditConfigErrors(t *testing.T) {
 	const querySet = `  - engine: ydb
     schema: schema.sql
