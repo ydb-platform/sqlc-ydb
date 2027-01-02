@@ -136,7 +136,7 @@ func TestRejectUnsupportedQueries(t *testing.T) {
 		{"-- name: List :many\nSELECT id FROM items LIMIT $n;", "parameter $n: unsupported HDBC type Uint64"},
 		{"-- name: Get :one\nDECLARE $id AS Int64; SELECT name FROM items WHERE id = $id;", "analyzer.parameters"},
 		{"-- name: Run :exec\nDELETE FROM items; DELETE FROM items;", "single data statement"},
-		{"-- name: Stream :each\nSELECT id FROM items;", "unsupported Haskell command"},
+		{"-- name: Stream :each\nSELECT id FROM items;", "unsupported ODBC command"},
 		{"-- name: Embedded :many\nSELECT sqlc.embed(items) FROM items;", "sqlc.embed"},
 		{"-- name: Case :one\nSELECT id FROM items;", "reserved Haskell identifier"},
 		{"-- name: Map :many\nSELECT id AS m FROM items;", "reserved Haskell identifier"},

@@ -16,7 +16,7 @@ import (
 
 var update = flag.Bool("update", false, "update end-to-end expected output")
 
-var outputRoots = []string{"db", "py", "cpp", "cs", "java", "typescript", "rust", "php", "haskell"}
+var outputRoots = []string{"db", "py", "cpp", "cs", "java", "typescript", "rust", "php", "haskell", "ruby", "r"}
 
 func TestGolden(t *testing.T) {
 	fixtures, err := os.ReadDir("testdata")

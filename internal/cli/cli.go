@@ -22,6 +22,8 @@ import (
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/kotlin"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/php"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/python"
+	"github.com/ydb-platform/sqlc-ydb/internal/codegen/r"
+	"github.com/ydb-platform/sqlc-ydb/internal/codegen/ruby"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/rust"
 	"github.com/ydb-platform/sqlc-ydb/internal/codegen/typescript"
 	"github.com/ydb-platform/sqlc-ydb/internal/config"
@@ -371,7 +373,7 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 		}
 		if s.Gen.Go == nil && s.Gen.Python == nil && s.Gen.CPP == nil && s.Gen.CSharp == nil &&
 			s.Gen.Java == nil && s.Gen.Kotlin == nil && s.Gen.TypeScript == nil && s.Gen.Rust == nil &&
-			s.Gen.PHP == nil && s.Gen.Haskell == nil {
+			s.Gen.PHP == nil && s.Gen.Haskell == nil && s.Gen.Ruby == nil && s.Gen.R == nil {
 			return nil, errors.New("generation requires a built-in generator in gen")
 		}
 		add := func(dir string, files []model.File) error {
@@ -480,6 +482,24 @@ func prepare(c *config.Config, generate, noDatabase bool) ([]output, error) {
 			files, err := haskell.Generate(result, haskell.Options{Module: g.Module, Runtime: g.Runtime})
 			if err != nil {
 				return nil, fmt.Errorf("Haskell generation: %w", err)
+			}
+			if err := add(g.Out, files); err != nil {
+				return nil, err
+			}
+		}
+		if g := s.Gen.Ruby; g != nil {
+			files, err := ruby.Generate(result, ruby.Options{Runtime: g.Runtime})
+			if err != nil {
+				return nil, fmt.Errorf("Ruby generation: %w", err)
+			}
+			if err := add(g.Out, files); err != nil {
+				return nil, err
+			}
+		}
+		if g := s.Gen.R; g != nil {
+			files, err := r.Generate(result, r.Options{Runtime: g.Runtime})
+			if err != nil {
+				return nil, fmt.Errorf("R generation: %w", err)
 			}
 			if err := add(g.Out, files); err != nil {
 				return nil, err

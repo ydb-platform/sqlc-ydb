@@ -185,6 +185,16 @@ type Haskell struct {
 	Runtime string `yaml:"runtime"`
 }
 
+type Ruby struct {
+	Out     string `yaml:"out"`
+	Runtime string `yaml:"runtime"`
+}
+
+type R struct {
+	Out     string `yaml:"out"`
+	Runtime string `yaml:"runtime"`
+}
+
 type Gen struct {
 	Go         *Go         `yaml:"go"`
 	Python     *Python     `yaml:"python"`
@@ -196,6 +206,8 @@ type Gen struct {
 	Rust       *Rust       `yaml:"rust"`
 	PHP        *PHP        `yaml:"php"`
 	Haskell    *Haskell    `yaml:"haskell"`
+	Ruby       *Ruby       `yaml:"ruby"`
+	R          *R          `yaml:"r"`
 }
 
 type FunctionArgument struct {
@@ -510,6 +522,26 @@ func Parse(data []byte) (*Config, error) {
 				g.Module = defaultHaskellModule
 			}
 			resolved, err := resolveRuntime("haskell", g.Runtime)
+			if err != nil {
+				return nil, fmt.Errorf("sql[%d]: %w", i, err)
+			}
+			g.Runtime = resolved
+		}
+		if g := s.Gen.Ruby; g != nil {
+			if g.Out == "" {
+				return nil, fmt.Errorf("sql[%d].gen.ruby.out is required", i)
+			}
+			resolved, err := resolveRuntime("ruby", g.Runtime)
+			if err != nil {
+				return nil, fmt.Errorf("sql[%d]: %w", i, err)
+			}
+			g.Runtime = resolved
+		}
+		if g := s.Gen.R; g != nil {
+			if g.Out == "" {
+				return nil, fmt.Errorf("sql[%d].gen.r.out is required", i)
+			}
+			resolved, err := resolveRuntime("r", g.Runtime)
 			if err != nil {
 				return nil, fmt.Errorf("sql[%d]: %w", i, err)
 			}

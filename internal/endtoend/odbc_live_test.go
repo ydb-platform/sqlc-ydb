@@ -1,0 +1,46 @@
+package endtoend
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/ydb-platform/sqlc-ydb/internal/cli"
+)
+
+func TestLiveYDBODBC(t *testing.T) {
+	if os.Getenv("ODBC_CONNECTION_STRING") == "" {
+		t.Skip("set ODBC_CONNECTION_STRING to run the ODBC examples")
+	}
+
+	dir := t.TempDir()
+	for _, name := range []string{"schema.sql", "queries.sql", "sqlc.yaml"} {
+		write(t, filepath.Join(dir, name), mustRead(t, filepath.Join("../../examples/odbc", name)))
+	}
+	var out, stderr bytes.Buffer
+	code := cli.Run([]string{"generate", "-f", filepath.Join(dir, "sqlc.yaml")}, &out, &stderr)
+	require.Zero(t, code, stderr.String())
+
+	for _, tc := range []struct {
+		language, env string
+		args          []string
+	}{
+		{"Haskell", "SQLC_YDB_HASKELL_RUNGHC", []string{"-Wall", "-Werror", "-i" + filepath.Join(dir, "haskell"), "tests/examples/haskell/Main.hs"}},
+		{"Ruby", "SQLC_YDB_RUBY", []string{"tests/examples/ruby/main.rb", filepath.Join(dir, "ruby", "queries.rb")}},
+		{"R", "SQLC_YDB_RSCRIPT", []string{"--vanilla", "tests/examples/r/main.R", filepath.Join(dir, "r", "queries.R")}},
+	} {
+		t.Run(tc.language, func(t *testing.T) {
+			runtime := os.Getenv(tc.env)
+			if runtime == "" {
+				t.Skipf("set %s to run the %s example", tc.env, tc.language)
+			}
+			cmd := exec.Command(runtime, tc.args...)
+			cmd.Dir = "../.."
+			log, err := cmd.CombinedOutput()
+			require.NoError(t, err, "%s", log)
+		})
+	}
+}

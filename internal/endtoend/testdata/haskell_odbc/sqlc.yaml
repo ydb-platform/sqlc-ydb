@@ -7,3 +7,7 @@ sql:
       haskell:
         module: Contacts
         out: haskell
+      ruby:
+        out: ruby
+      r:
+        out: r

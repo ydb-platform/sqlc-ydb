@@ -273,15 +273,17 @@ jobs:
       - name: Run all PHP examples sequentially
         working-directory: tests/examples/php
         run: composer smoke
-      - name: Check Haskell generation and run the ODBC example
+      - name: Check Haskell, Ruby and R generation and run the ODBC examples
         timeout-minutes: 10
         env:
           SQLC_YDB_HASKELL_RUNGHC: /usr/bin/runghc
+          SQLC_YDB_RUBY: /usr/bin/ruby
+          SQLC_YDB_RSCRIPT: /usr/bin/Rscript
           ODBC_CONNECTION_STRING: Driver=YDB;Endpoint=grpc://localhost:2136;Database=/local;AuthMode=Anonymous
         run: |
-          bash .github/scripts/install-haskell-odbc
-          go test -p 1 -count=1 ./internal/codegen/haskell
-          go test -p 1 -count=1 -timeout=180s -covermode=atomic -coverpkg=./... -coverprofile=coverage-haskell-live.out ./internal/endtoend -run '^TestLiveYDBHaskell$' -v
+          bash .github/scripts/install-odbc
+          go test -p 1 -count=1 ./internal/codegen/{haskell,ruby,r}
+          go test -p 1 -count=1 -timeout=180s -covermode=atomic -coverpkg=./... -coverprofile=coverage-odbc-live.out ./internal/endtoend -run '^TestLiveYDBODBC$' -v
       - name: Save integration coverage reports
         uses: actions/upload-artifact@v4
         with:
@@ -292,7 +294,7 @@ jobs:
             coverage-table-path-prefix-live.out
             coverage-go-live.out
             coverage-python-live.out
-            coverage-haskell-live.out
+            coverage-odbc-live.out
             coverage-each-live.out
             coverage-shared-expressions-live.out
             coverage-in-subqueries-live.out
@@ -302,7 +304,7 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage-semantic.out,./coverage-integer-limits-live.out,./coverage-table-path-prefix-live.out,./coverage-go-live.out,./coverage-python-live.out,./coverage-haskell-live.out,./coverage-each-live.out,./coverage-shared-expressions-live.out,./coverage-in-subqueries-live.out,./coverage-dml-scripts-live.out
+          files: ./coverage-semantic.out,./coverage-integer-limits-live.out,./coverage-table-path-prefix-live.out,./coverage-go-live.out,./coverage-python-live.out,./coverage-odbc-live.out,./coverage-each-live.out,./coverage-shared-expressions-live.out,./coverage-in-subqueries-live.out,./coverage-dml-scripts-live.out
           flags: integration
           disable_search: true
           fail_ci_if_error: true

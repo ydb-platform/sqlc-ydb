@@ -5,7 +5,7 @@ YDB adaptations of all five families in [sqlc's examples](https://github.com/sql
 | Example | Scenario |
 | --- | --- |
 | [authors](authors) | Create, fetch, list and delete |
-| [odbc](odbc) | Haskell via HDBC-odbc, signed author IDs, nullable values and repeated parameters |
+| [odbc](odbc) | Haskell, Ruby and R via YDB ODBC, signed author IDs, nullable values and repeated parameters |
 | [batch](batch) | YDB bulk writes and generated book queries; differences from pgx batching |
 | [booktest](booktest) | Book catalog, joins, JSON tags, updates and a scalar greeting |
 | [jets](jets) | Related tables, aggregate counts and limited result sets |
