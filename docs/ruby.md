@@ -11,6 +11,8 @@ gen:
 
 The [ODBC example](../examples/odbc/sqlc.yaml) generates [queries.rb](../examples/odbc/ruby/queries.rb). To run it, install [YDB ODBC 3.31.0](https://github.com/ydb-platform/ydb-cpp-sdk/releases/tag/v3.31.0), unixODBC and the [ruby-odbc gem](https://rubygems.org/gems/ruby-odbc/versions/0.999993) with `gem install ruby-odbc -v 0.999993`. The [live test](../tests/examples/ruby/main.rb) uses Ruby 3.2 and the narrow-character `odbc` extension on Ubuntu 24.04 amd64.
 
+Leave `AnsiSQL=0` (the YDB ODBC default) in the connection settings. With `AnsiSQL=1`, the driver treats ordinary string literals as UTF-8 text. Generated methods check the ODBC type before decoding binary columns and raise `TypeError` if the driver returns text.
+
 ```ruby
 require_relative 'ruby/queries'
 

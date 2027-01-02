@@ -3,11 +3,14 @@ package odbc
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/ydb-platform/sqlc-ydb/internal/model"
 )
+
+var markerName = regexp.MustCompile(`^p[1-9][0-9]*$`)
 
 func Validate(q model.AnalyzedQuery) error {
 	switch q.Command {
@@ -49,7 +52,12 @@ func SQL(q model.AnalyzedQuery) string {
 	var sql strings.Builder
 	for _, p := range q.Parameters {
 		kind := p.Type.UnwrapOptional().Kind
-		fmt.Fprintf(&sql, "$%s = ", q.Syntax.BindNames[p.Name])
+		name := q.Syntax.BindNames[p.Name]
+		// The driver recognizes only unquoted assignments as local marker names.
+		if markerName.MatchString(p.Name) {
+			name = p.Name
+		}
+		fmt.Fprintf(&sql, "$%s = ", name)
 		if p.Type.IsOptional() {
 			fmt.Fprintf(&sql, "CAST(? AS %s?);\n", kind)
 		} else {

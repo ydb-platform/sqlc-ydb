@@ -158,13 +158,20 @@ func rString(value string) string {
 }
 
 func literal(sql, indent string) string {
-	lines := strings.SplitAfter(sql, "\n")
-	if len(lines) > 1 && lines[len(lines)-1] == "" {
-		lines = lines[:len(lines)-1]
+	// Keep literals with Unicode escapes below R's limit of 10,000 decoded characters.
+	const maxBytes = 8192
+	var lines []string
+	start := 0
+	for i := range sql {
+		if i > 0 && (sql[i-1] == '\n' || i-start >= maxBytes) {
+			lines = append(lines, sql[start:i])
+			start = i
+		}
 	}
-	if len(lines) == 1 {
-		return rString(lines[0])
+	if start == 0 {
+		return rString(sql)
 	}
+	lines = append(lines, sql[start:])
 	for i, line := range lines {
 		lines[i] = indent + "  " + rString(line)
 	}

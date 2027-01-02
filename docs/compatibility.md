@@ -17,7 +17,7 @@ Compatibility is tracked by individual CLI, configuration and generated API cont
 
 Haskell, Ruby and R support `:one`, `:many` and `:exec` with one data statement, explicit columns or wildcards, and the types `Int32`, `Int64`, `Bool`, `Double`, `Utf8`, `String` and one optional layer. Other types, including `Uint64` from `COUNT(*)`, and `sqlc.embed` fail generation. See the [shared example](../examples/odbc).
 
-Use inferred parameter types or [configured parameter types](#configured-parameter-types) instead of `DECLARE`. Each distinct parameter gets a typed positional marker before the query, so repeated references and lambda captures use one argument. For N parameters, the driver reserves `$p1` through `$pN`. Rename any conflicting parameter, local binding or lambda argument.
+Use inferred parameter types or [configured parameter types](#configured-parameter-types) instead of `DECLARE`. Each distinct parameter gets a typed positional marker before the query, so repeated references and lambda captures use one argument. For N parameters, the driver reserves `$p1` through `$pN`. Rename any conflicting parameter, local binding or lambda argument. Avoid other numbered names such as `$p9` for local bindings and lambda arguments when using backticks in a binding list. YDB ODBC 3.31.0 can mistake a bare reference to such a name for another parameter.
 
 ## Implemented workflow
 

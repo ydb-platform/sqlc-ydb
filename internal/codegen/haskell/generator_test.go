@@ -119,6 +119,31 @@ func TestParameterScopes(t *testing.T) {
 	require.Contains(t, string(files[0].Content), literal(sql))
 }
 
+func TestParameterMarkerNames(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		predicate string
+		binding   string
+	}{
+		{"bare first", "id = $p2 OR id = $`p2`", "$p2"},
+		{"quoted first", "id = $`p2` OR id = $p2", "$p2"},
+		{"leading zero", "id = $`p02`", "$`p02`"},
+		{"identifier suffix", "id = $`p2_name`", "$`p2_name`"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := "SELECT id FROM items WHERE " + tc.predicate + ";"
+			in := analyze(t, "-- name: Read :many\n"+body)
+			files, err := Generate(in, Options{})
+			require.NoError(t, err)
+			sql, args := statement(in.Queries[0])
+			want := tc.binding + " = Unwrap(CAST(? AS Int64));\n" + body
+			require.Equal(t, want, sql)
+			require.Len(t, args, 1)
+			require.Contains(t, string(files[0].Content), literal(want))
+		})
+	}
+}
+
 func TestOptionalParameterNextToKeyword(t *testing.T) {
 	in := analyze(t, "-- name: Read :many\n$p2 = 1l; SELECT $p2 AS v FROM items WHERE$score = score;")
 	files, err := Generate(in, Options{})
@@ -131,6 +156,7 @@ func TestRejectUnsupportedQueries(t *testing.T) {
 	for _, tc := range []struct{ sql, want string }{
 		{"-- name: Get :one\n$p1 = 1l; SELECT $p1 AS v FROM items WHERE id = $id;", "ODBC marker $p1"},
 		{"-- name: Get :one\nSELECT id FROM items WHERE id = $p1;", "ODBC marker $p1"},
+		{"-- name: Get :one\nSELECT id FROM items WHERE id = $p2 OR id = $`p2` OR id = $id;", "ODBC marker $p2"},
 		{"-- name: Get :one\n$f = ($p2) -> ($p2 + 1l); SELECT $f(id) AS v FROM items WHERE id = $id AND count = $n;", "ODBC marker $p2"},
 		{"-- name: CountAll :one\nSELECT COUNT(*) AS n FROM items;", "column \"n\": unsupported HDBC type Uint64"},
 		{"-- name: List :many\nSELECT id FROM items LIMIT $n;", "parameter $n: unsupported HDBC type Uint64"},

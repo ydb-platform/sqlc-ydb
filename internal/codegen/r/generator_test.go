@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -170,10 +171,17 @@ func runR(t *testing.T, program string) []byte {
 
 func TestRSQLLiteral(t *testing.T) {
 	sql := "SELECT \"$id\", '`', 'Привет 🌍\U0001FAE8'u;\r\n\n  -- \U0001FAE8 \\ \t\x1bf\u2028\n"
+	sql += strings.Repeat("a", 10000) + "é\n" + strings.Repeat("界", 4000)
 	source := literal(sql, "")
 	require.Contains(t, source, "\\r\\n\",\n  \"\\n\"")
 	out := runR(t, "sql <- "+source+"\nbase::cat(base::format(base::charToRaw(base::enc2utf8(sql))), sep = \"\")\n")
 	require.Equal(t, hex.EncodeToString([]byte(sql)), string(out))
+}
+
+func TestRSQLLongLiteralIsSplit(t *testing.T) {
+	source := literal(strings.Repeat("a", 10000)+"é", "")
+	require.Contains(t, source, "base::paste0(")
+	require.NotContains(t, source, strings.Repeat("a", 10000))
 }
 
 func TestInvalidArgumentsFailBeforeExecution(t *testing.T) {

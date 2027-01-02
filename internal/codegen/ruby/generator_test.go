@@ -96,6 +96,10 @@ func TestRejectUnsupportedQueries(t *testing.T) {
 		{"constant callback", "-- name: ConstAdded :exec\nDELETE FROM items;\n-- name: Get :one\nSELECT id FROM items;", `reserved Ruby query name "const_added"`},
 		{"missing constant callback", "-- name: ConstMissing :exec\nDELETE FROM items;", `reserved Ruby query name "const_missing"`},
 		{"module identity", "-- name: ObjectId :one\nSELECT id FROM items;", `reserved Ruby query name "object_id"`},
+		{"module inspect", "-- name: Inspect :one\nSELECT id FROM items;", `reserved Ruby query name "inspect"`},
+		{"module hash", "-- name: Hash :one\nSELECT id FROM items;", `reserved Ruby query name "hash"`},
+		{"module string", "-- name: ToS :one\nSELECT id FROM items;", `reserved Ruby query name "to_s"`},
+		{"module destructuring", "-- name: ToAry :one\nSELECT id FROM items;", `reserved Ruby query name "to_ary"`},
 		{"db parameter", "-- name: Get :one\nSELECT id FROM items WHERE id = $db;", `parameter $db: Ruby name collision "db"`},
 		{"parameter collision", "-- name: Get :one\nSELECT id FROM items WHERE id = $item_id OR id = $itemId;", "Ruby name collision"},
 		{"field collision", "-- name: Get :one\nSELECT id AS item_id, count AS itemId FROM items;", "Ruby name collision"},
@@ -114,7 +118,7 @@ func TestRejectUnsupportedQueries(t *testing.T) {
 }
 
 func TestRejectReservedStructMembers(t *testing.T) {
-	for _, field := range []string{"clone", "dig", "dup", "filter", "freeze", "initialize_clone", "initialize_dup", "object_id", "select"} {
+	for _, field := range []string{"clone", "dig", "dup", "filter", "freeze", "initialize_clone", "initialize_dup", "object_id", "select", "to_ary"} {
 		t.Run(field, func(t *testing.T) {
 			in := analyze(t, "-- name: Get :one\nSELECT id AS `"+field+"` FROM items;")
 			files, err := Generate(in, Options{})
@@ -163,13 +167,19 @@ require './queries'
 
 module ODBC
   SQL_INTEGER, SQL_BIGINT, SQL_BIT, SQL_DOUBLE, SQL_VARCHAR, SQL_VARBINARY = 4, -5, -7, 8, 12, -3
+  Column = Struct.new(:type)
 end
 
 class FakeStatement
   attr_reader :args, :dropped
 
-  def initialize(rows)
+  def initialize(rows, columns)
     @rows = rows
+    @columns = columns
+  end
+
+  def column(index)
+    @columns.fetch(index)
   end
 
   def param_type(index, type, size)
@@ -193,14 +203,15 @@ end
 
 class FakeDatabase
   attr_reader :stmt
-  attr_accessor :rows
+  attr_accessor :rows, :columns
 
   def prepare(sql)
-    @stmt = FakeStatement.new(@rows || [])
+    @stmt = FakeStatement.new(@rows || [], @columns)
   end
 end
 
 db = FakeDatabase.new
+raise unless Queries.inspect == 'Queries' && Queries.to_s == 'Queries' && {Queries => true}[Queries]
 min_id = -(2**63)
 max_id = 2**63 - 1
 label = "label 🌍\0"
@@ -212,8 +223,11 @@ raise unless Queries.save_item(db, max_id, '', nil, false, nil, 0).nil?
 raise unless db.stmt.args == [max_id.to_s, '', nil, 0, nil, 0] && db.stmt.dropped
 
 rows = [[min_id, label.b, 'ff0080', 1, Float::INFINITY, 2147483647]]
+db.columns = {2 => ODBC::Column.new(ODBC::SQL_VARBINARY)}
 db.rows = rows
 row = Queries.get_item(db, min_id)
+first, second = row
+raise unless first.equal?(row) && second.nil?
 raise unless row.is_a?(Queries::GetItemRow) && row.id == min_id && row.count == 2147483647
 raise unless row.label == label && row.label.encoding == Encoding::UTF_8 && row.label.frozen?
 raise unless row.payload == blob && row.payload.encoding == Encoding::BINARY && row.payload.frozen?
@@ -236,6 +250,15 @@ rescue RuntimeError => e
   raise unless e.message.include?('expected at most one row') && db.stmt.dropped
 end
 
+db.rows = [[1, '', '6162', 1, nil, 0]]
+db.columns[2] = ODBC::Column.new(ODBC::SQL_VARCHAR)
+begin
+  Queries.get_item(db, 0)
+  raise 'decoded VARCHAR as binary'
+rescue TypeError => e
+  raise unless e.message.include?('get_item column payload: expected SQL_VARBINARY') && db.stmt.dropped
+end
+db.columns[2] = ODBC::Column.new(ODBC::SQL_VARBINARY)
 db.rows = [[1, '', 'not-hex', 1, nil, 0]]
 begin
   Queries.get_item(db, 0)

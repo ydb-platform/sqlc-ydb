@@ -190,6 +190,7 @@ module Queries
       sqlc_bind_string(payload, true, "echo_values parameter $payload"),
       sqlc_double(score, true, "echo_values parameter $score")
     )
+    raise TypeError, "echo_values column payload: expected SQL_VARBINARY for YDB String, connect with AnsiSQL=0" unless _stmt.column(2).type == ODBC::SQL_VARBINARY
     _row = _stmt.fetch
     return nil if _row.nil?
 

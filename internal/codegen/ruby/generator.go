@@ -97,8 +97,8 @@ func validate(q model.AnalyzedQuery, name string, methods, rows map[string]bool)
 		return fmt.Errorf("reserved Ruby query name %q", name)
 	}
 	switch name {
-	case "const_added", "const_missing", "method_missing", "object_id", "private_class_method", "raise",
-		"singleton_method_added", "singleton_method_removed", "singleton_method_undefined":
+	case "const_added", "const_missing", "hash", "inspect", "method_missing", "object_id", "private_class_method", "raise",
+		"singleton_method_added", "singleton_method_removed", "singleton_method_undefined", "to_ary", "to_s":
 		return fmt.Errorf("reserved Ruby query name %q", name)
 	}
 	if err := register(methods, name); err != nil {
@@ -122,7 +122,7 @@ func validate(q model.AnalyzedQuery, name string, methods, rows map[string]bool)
 			switch field {
 			case "clone", "deconstruct", "deconstruct_keys", "dig", "dup", "each", "each_pair", "filter", "freeze", "hash",
 				"initialize", "initialize_clone", "initialize_copy", "initialize_dup", "inspect", "length", "members",
-				"object_id", "select", "size", "to_a", "to_h", "to_s", "values", "values_at":
+				"object_id", "select", "size", "to_a", "to_ary", "to_h", "to_s", "values", "values_at":
 				return fmt.Errorf("column %q: reserved Ruby Struct member %q", c.Name, field)
 			}
 			if err := validateField(fields, field, c.Type); err != nil {
@@ -238,6 +238,12 @@ func renderQuery(b *strings.Builder, q model.AnalyzedQuery, name string) {
 		b.WriteString("    _stmt.execute\n")
 	} else {
 		fmt.Fprintf(b, "    _stmt.execute(\n      %s\n    )\n", strings.Join(args, ",\n      "))
+	}
+	for i, c := range columns {
+		if c.Type.UnwrapOptional().Kind == "String" {
+			fmt.Fprintf(b, "    raise TypeError, %q unless _stmt.column(%d).type == ODBC::SQL_VARBINARY\n",
+				name+" column "+snake(c.Name)+": expected SQL_VARBINARY for YDB String, connect with AnsiSQL=0", i)
+		}
 	}
 	switch q.Command {
 	case model.Exec:
